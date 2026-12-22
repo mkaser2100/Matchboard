@@ -10,6 +10,13 @@ import {
 import { minuteReview, fmtMin, signedMin } from "./minuteReview.js";
 import { change } from "./supabase.js";
 let worker;
+let draft = null;
+const signature = () => JSON.stringify(model());
+function activeDraft() {
+  if (draft && (draft.game !== state.game || draft.base !== signature())) draft = null;
+  return draft;
+}
+
 modal.addEventListener("close", () => {
   modal.classList.remove("planner");
   worker?.terminate();
@@ -20,6 +27,7 @@ export function setup() {
 }
 function generate(m) {
   if (!m) return matrix();
+  const game = state.game, base = signature();
   const box = $("#problem");
   const error = (msg) => {
     worker?.terminate();
@@ -32,7 +40,7 @@ function generate(m) {
       .forEach((el) => (el.disabled = false));
   };
   worker = new Worker(
-    new URL("./solveWorker.js?v=20261222-minutes1", import.meta.url),
+    new URL("./solveWorker.js?v=20261222-preview1", import.meta.url),
     {
       type: "module",
     },
@@ -45,7 +53,9 @@ function generate(m) {
     if (data.error) return error(data.error);
     worker.terminate();
     worker = null;
-    matrix(data.rows, m);
+    if (state.game !== game || signature() !== base) return error("Game changed. Generate a new preview.");
+    draft = { game, base, rows: data.rows, model: structuredClone(m) };
+    matrix();
   };
   box.textContent = "Planning all shifts…";
   $("#profiles")
@@ -140,6 +150,8 @@ export function review(m, rows) {
   };
 }
 export function matrix(proposed = null, m = model(), container = null) {
+  const pending = activeDraft();
+  if (pending) { proposed = pending.rows; m = pending.model; }
   const root = container || modal;
   const query = (selector) => root.querySelector(selector);
   const rows = proposed || m.shifts.map((s) => s.ids);
@@ -295,7 +307,7 @@ export function matrix(proposed = null, m = model(), container = null) {
       (proposed
         ? "<button id=applyPlan class=primary " +
           (errors.length ? "disabled" : "") +
-          ">Apply plan</button>"
+          ">Apply plan</button><button id=discardPlan>Discard preview</button>"
         : "") +
       "</div>" +
       "<p>Tap a cell to edit or lock it. Tap a shift time to lock the whole shift. Times show minutes from kickoff.</p>" +
@@ -390,20 +402,34 @@ export function matrix(proposed = null, m = model(), container = null) {
         ? "<p>Review these preferences</p>" + notes.map(esc).join("<br>")
         : "") +
       (proposed
-        ? "<p>Apply replaces the displayed shifts. Close to discard this preview. Profile settings are retained.</p>"
+        ? "<p>Unapplied preview · shared with View shifts &amp; locks. Close to keep reviewing later, or discard explicitly. Apply commits assignments and locks; Save changes persists them to your account.</p>"
         : ""),
   );
   query("#preferences").onclick = container
     ? () => $('[data-action="rotate"]').click()
     : setup;
-  if (proposed)
-    query("#applyPlan").onclick = () => {
-      apply(rows);
-      modal.close();
+  if (proposed) {
+    query("#discardPlan").onclick = () => {
+      draft = null;
+      matrix(null, model(), container);
     };
+    query("#applyPlan").onclick = () => {
+      if (!pending || activeDraft() !== pending) return matrix(null, model(), container);
+      if (hardIssues(m, rows).length) return;
+      for (const [t, s] of m.shifts.entries()) {
+        state.game.shifts[t].locked = s.locked;
+        state.game.shifts[t].locks = [...s.locks];
+      }
+      draft = null;
+      apply(rows);
+      if (modal.open) modal.close();
+      if (container) matrix(null, model(), container);
+    };
+  }
   function rerender() {
     if (container) {
       if (modal.open) modal.close();
+      matrix(null, model(), container);
       return;
     }
     matrix(proposed, m);
@@ -413,8 +439,9 @@ export function matrix(proposed = null, m = model(), container = null) {
       (b.onclick = () => {
         const t = +b.dataset.time;
         if (proposed) {
-          query("#gridError").textContent =
-            "Apply the preview first to change locks.";
+          S[t].locked = !S[t].locked;
+          if (S[t].locked) S[t].ids = [...rows[t]];
+          rerender();
           return;
         }
         state.game.shifts[t].locked = S[t].locked = !S[t].locked;
@@ -469,7 +496,7 @@ export function matrix(proposed = null, m = model(), container = null) {
                 " " +
                 esc(roleFor(s.roles[old], state.game.shifts[t]))) +
             "</p>" +
-            (!proposed && !s.locked
+            (!s.locked && !(proposed && (t < m.settings.from || (!t && m.settings.start)))
               ? "<button id=lockCell>" +
                 (locked ? "Unlock" : "Lock") +
                 " assignment</button>"
@@ -497,10 +524,9 @@ export function matrix(proposed = null, m = model(), container = null) {
         modal.querySelector("#backGrid").onclick = rerender;
         if (modal.querySelector("#lockCell"))
           modal.querySelector("#lockCell").onclick = () => {
-            state.game.shifts[t].locks = s.locks = locked
-              ? s.locks.filter((x) => x !== i)
-              : [...s.locks, i];
-            change();
+            s.locks = locked ? s.locks.filter((x) => x !== i) : [...s.locks, i];
+            if (proposed) s.ids = [...rows[t]];
+            else { state.game.shifts[t].locks = s.locks; change(); }
             rerender();
           };
         if (modal.querySelector("#swapGo"))
