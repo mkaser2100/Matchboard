@@ -1,5 +1,5 @@
-import { screens, copy, popup, options, state, modal, esc } from "./shared.js";
-import { change } from "./supabase.js";
+import { screens, copy, popup, options, state, modal, esc, $, statusText } from "./shared.js";
+import { change, deleteSavedGame } from "./supabase.js";
 import { build } from "./lineup.js";
 export function newGame(template) {
   let now = new Date();
@@ -93,7 +93,9 @@ export function gameRecency(game) {
 export function removeGame() {
   removeListedGame(state.team?.games.indexOf(state.game));
 }
-export function removeListedGame(index) {
+export async function removeListedGame(index) {
+  if (state.busy) return;
+  const team = state.team;
   const game = state.team?.games[index];
   if (!game) return;
   const timestamp = formatGameTimestamp(game.updatedAt || game.createdAt);
@@ -115,17 +117,35 @@ export function removeListedGame(index) {
     !confirm(
       "Delete this game and all its shifts?\n\n" +
         description +
-        "\n\nClick Save afterward to remove it from your saved account.",
+        "\n\nSaved games are deleted immediately. Other unsaved changes are not saved.",
     )
   )
     return;
-  state.team.games.splice(index, 1);
+  if (modal.open) modal.close();
+  const wasDirty = state.dirty;
+  let persisted;
+  try {
+    persisted = await deleteSavedGame(team, game);
+  } catch (error) {
+    $("#feedback").textContent = "Delete failed: " + error.message;
+    statusText(wasDirty ? "Unsaved changes · delete failed" : "Delete failed · retry");
+    return;
+  }
+  const actualIndex = team.games.indexOf(game);
+  if (actualIndex < 0) return;
+  team.games.splice(actualIndex, 1);
   if (state.game === game) {
     state.game = null;
     state.shiftIndex = 0;
   }
   if (modal.open) modal.close();
-  change(false);
+  if (!persisted) change(false);
+  else {
+    state.dirty = wasDirty;
+    screens.draw();
+    statusText(wasDirty ? "Game deleted · unsaved changes remain" : "Game successfully deleted");
+  }
+  $("#feedback").textContent = persisted ? "Game successfully deleted." : "Unsaved game removed.";
 }
 export function openGame(i) {
   state.game = state.team.games[i];

@@ -8,6 +8,40 @@ let db,
   version = 0,
   pendingName = "",
   intent = "load";
+// Track saved objects separately from the editable workspace.
+let savedTeams = [], savedRefs = [];
+function captureRefs(teams) {
+  return teams.map(team => ({ team, games: [...team.games] }));
+}
+export async function deleteSavedGame(team, game) {
+  if (state.busy) throw Error("Another operation is running. Try again.");
+  const ti = savedRefs.findIndex(x => x.team === team);
+  const gi = ti < 0 ? -1 : savedRefs[ti].games.indexOf(game);
+  if (gi < 0) return false; // Unsaved draft: no cloud record to delete.
+  if (!db || !owner || !session || session.user.id !== owner)
+    throw Error("Sign in again before deleting a saved game.");
+  const next = structuredClone(savedTeams);
+  next[ti].games.splice(gi, 1);
+  state.busy = true;
+  const workspace = $("main"), headerEl = $("header");
+  workspace.inert = headerEl.inert = true;
+  statusText("Deleting game…");
+  try {
+    const {data,error} = await db.from(table)
+      .update({teams: next, revision: revision + 1})
+      .eq("owner_id", owner).eq("revision", revision)
+      .select("revision").maybeSingle();
+    if (error) throw error;
+    if (!data) throw Error("Another session changed your teams. Reload saved teams before retrying.");
+    revision = data.revision;
+    savedTeams = next;
+    savedRefs[ti].games.splice(gi, 1);
+    return true;
+  } finally {
+    state.busy = false;
+    workspace.inert = headerEl.inert = false;
+  }
+}
 const rememberKey = "matchboard.remember.v2";
 // Session-only by default. Persistent login is opt-in.
 const storage = {
@@ -60,6 +94,7 @@ function header() {
 function clearWorkspace() {
   state.dirty = false;
   state.teams = [];
+  savedTeams = []; savedRefs = [];
   state.username = null;
   session = null;
   owner = null;
@@ -266,6 +301,8 @@ async function openAccount() {
     owner = data.owner_id;
     revision = data.revision;
     state.username = data.username;
+    savedTeams = structuredClone(data.teams);
+    savedRefs = captureRefs(data.teams);
     state.teams = [...data.teams, ...state.teams];
   }
   modal.close();
@@ -292,10 +329,12 @@ async function register() {
 }
 async function persist() {
   const snapshot = version;
+  const payload = structuredClone(state.teams);
+  const refs = captureRefs(state.teams);
   statusText("Saving…");
   const { data, error } = await db
     .from(table)
-    .update({ teams: structuredClone(state.teams), revision: revision + 1 })
+    .update({ teams: payload, revision: revision + 1 })
     .eq("owner_id", owner)
     .eq("revision", revision)
     .select("revision")
@@ -306,6 +345,7 @@ async function persist() {
       "Save conflict. Another session changed your teams. Your edits have not been saved.",
     );
   revision = data.revision;
+  savedTeams = payload; savedRefs = refs;
   state.dirty = version !== snapshot;
   statusText(state.dirty ? "Unsaved changes" : "Saved at " + new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}));
 }
