@@ -1,3 +1,4 @@
+import { role } from "./formations.js";
 export const state = {
   teams: [],
   team: null,
@@ -47,39 +48,19 @@ export const current = () => state.game.shifts[state.shiftIndex],
 // Register navigation after startup so feature modules don't import the entry point.
 export const screens = {};
 
-// Position labels belong to the game, independent of roster IDs and shifts.
-export function positionNumber(index) {
-  const game = state.game;
-  const value = game.positionNumbers?.[index];
+// Older games only stored numbers at game level. Never rewrite them on load.
+export function positionNumber(index, shift = current()) {
+  const value =
+    shift.slots[index].number ?? state.game.positionNumbers?.[index];
   if (Number.isInteger(value) && value >= 1 && value <= 99) return value;
-  return Number(game.n) === 9 && index === 6 ? 10 : index + 1;
+  return Number(state.game.n) === 9 && index === 6 ? 10 : index + 1;
 }
-
-// Custom names follow the position number through swaps and rotations.
-export function roleFor(number) {
-  const standard = [
-    "",
-    "Goalkeeper",
-    "Right Back",
-    "Left Back",
-    "Center Back",
-    "Center Back",
-    "Defensive Midfielder",
-    "Right Winger",
-    "Central Midfielder",
-    "Striker",
-    "Attacking Midfielder",
-    "Left Winger",
-  ];
-  const nine = { 2: "Left Wing", 3: "Right Wing" };
+export function roleFor(n, shift = current()) {
   return (
-    state.game.positionNames?.[number] ||
-    (Number(state.game.n) === 9 && nine[number]) ||
-    standard[number] ||
-    "Position " + number
+    state.game.positionNames?.[n] || role(n, shift.baseFormation || shift.f)
   );
 }
-export function roleLabel(index) {
-  const n = positionNumber(index);
-  return "#" + n + " · " + esc(roleFor(n));
+export function roleLabel(i, shift = current()) {
+  const n = positionNumber(i, shift);
+  return "#" + n + " · " + esc(roleFor(n, shift));
 }

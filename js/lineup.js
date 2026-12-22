@@ -10,24 +10,8 @@ import {
   nameOf,
 } from "./shared.js";
 import { change } from "./supabase.js";
-export const systems = {
-  5: ["1-2-1", "2-2", "3-1"],
-  7: ["2-3-1", "3-2-1", "2-2-2"],
-  9: ["2-3-2-1", "3-3-2", "3-2-3"],
-  11: ["4-3-3", "4-4-2", "4-2-3-1"],
-};
-export function positions(f) {
-  let rows = [1, ...f.split("-").map(Number)],
-    out = [];
-  rows.forEach((n, i) => {
-    for (let j = 0; j < n; j++)
-      out.push({
-        x: 50 + (j - (n - 1) / 2) * Math.min(33, 78 / Math.max(1, n - 1)),
-        y: 89 - (79 * i) / (rows.length - 1),
-      });
-  });
-  return out;
-}
+import { systems, positions } from "./formations.js";
+export { systems };
 export function build(date, opp, n, total, step, names) {
   let f = systems[n][0],
     slots = positions(f).map((p, i) => ({ ...p, id: i, subs: [] }));
@@ -86,11 +70,18 @@ export function edit(i) {
     (d) => {
       const next = Number(d.number);
       if (next !== positionNumber(i)) {
-        const numbers = a.map((_, j) => positionNumber(j));
-        const otherIndex = numbers.indexOf(next);
-        if (otherIndex !== -1) numbers[otherIndex] = numbers[i];
-        numbers[i] = next;
-        state.game.positionNumbers = numbers;
+        const oldNumber = positionNumber(i);
+        for (const shift of state.game.shifts) {
+          const source = shift.slots.findIndex(
+            (_, j) => positionNumber(j, shift) === oldNumber,
+          );
+          if (source < 0) continue;
+          const target = shift.slots.findIndex(
+            (_, j) => positionNumber(j, shift) === next,
+          );
+          if (target >= 0) shift.slots[target].number = oldNumber;
+          shift.slots[source].number = next;
+        }
       }
       if (d.role.trim() && d.role.trim() !== roleFor(next)) {
         state.game.positionNames ??= {};
@@ -117,18 +108,47 @@ export function edit(i) {
     $("dialog h2").textContent = "#" + number.value + " · " + role.value;
   };
 }
-export function formation(f) {
-  let s = current();
-  s.f = f;
-  if (f !== "Custom")
-    positions(f).forEach((p, i) => Object.assign(s.slots[i], p));
+export function formation(f, reset = false) {
+  const s = current();
+  if (f === "Custom") {
+    s.baseFormation ??= s.f;
+    s.f = f;
+    change();
+    return;
+  }
+  const old = s.slots.map((p, i) => ({ ...p, number: positionNumber(i) }));
+  const next = positions(f);
+  // Reserve shared roles before assigning unmatched players to open positions.
+  const pool = old.filter((p) => !next.some((q) => q.number === p.number));
+  s.slots = next.map((q, i) => {
+    const p = reset
+      ? old[i]
+      : (old.find((p) => p.number === q.number) ?? pool.shift());
+    return { ...p, ...q };
+  });
+  s.f = s.baseFormation = f;
   change();
+}
+export function resetFormation() {
+  const s = current();
+  const f =
+    [s.f, s.baseFormation].find((x) => systems[state.game.n].includes(x)) ||
+    systems[state.game.n][0];
+  if (
+    confirm(
+      "Reset this shift to " +
+        f +
+        " spacing and numbers? Players and backups stay assigned to their slots.",
+    )
+  )
+    formation(f, true);
 }
 export function carry() {
   if (confirm("Replace all later shifts with this lineup?")) {
     for (let s of state.game.shifts.slice(state.shiftIndex + 1)) {
       s.slots = copy(current().slots);
       s.f = current().f;
+      s.baseFormation = current().baseFormation;
     }
     change();
   }
@@ -162,6 +182,7 @@ export function bind(el) {
       el.onpointermove = null;
       if (!moved) return edit(i);
       Object.assign(p, { x, y });
+      if (current().f !== "Custom") current().baseFormation = current().f;
       current().f = "Custom";
       change();
     };

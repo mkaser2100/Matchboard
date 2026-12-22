@@ -1,4 +1,4 @@
-import { roleLabel } from "./shared.js";
+import { positionNumber, roleLabel } from "./shared.js";
 import { state, nameOf } from "./shared.js";
 import { change } from "./supabase.js";
 export function minutes(shifts = state.game.shifts) {
@@ -30,6 +30,7 @@ export function rotate() {
       .slice(0, state.game.n);
     let incoming = chosen.filter((id) => idx(id) < 0);
     s.f = first.f;
+    s.baseFormation = first.baseFormation;
     let pending = prev.map((p, i) => ({
       ...first.slots[i],
       id: chosen.includes(p.id) ? p.id : null,
@@ -57,8 +58,12 @@ export function plan(h) {
   let off = prev.filter((p) => !ids.includes(p.id)),
     on = s.slots.filter((p) => !prev.some((q) => q.id === p.id));
   let moves = s.slots.flatMap((p, i) =>
-    prev.some((q) => q.id === p.id) && prev[i].id !== p.id
-      ? [nameOf(p.id) + " → " + roleLabel(i)]
+    prev.some(
+      (q, j) =>
+        q.id === p.id &&
+        positionNumber(j, state.game.shifts[h - 1]) !== positionNumber(i, s),
+    )
+      ? [nameOf(p.id) + " → " + roleLabel(i, s)]
       : [],
   );
   return (
@@ -67,7 +72,7 @@ export function plan(h) {
       on.length
         ? "ON · " +
           on
-            .map((p) => nameOf(p.id) + " " + roleLabel(s.slots.indexOf(p)))
+            .map((p) => nameOf(p.id) + " " + roleLabel(s.slots.indexOf(p), s))
             .join(", ")
         : "",
       ...moves,

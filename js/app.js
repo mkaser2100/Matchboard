@@ -13,7 +13,14 @@ import {
 } from "./shared.js";
 import { connect } from "./supabase.js";
 import { home, pick, roster } from "./teams.js";
-import { systems, build, formation, carry, bind } from "./lineup.js";
+import {
+  systems,
+  build,
+  resetFormation,
+  formation,
+  carry,
+  bind,
+} from "./lineup.js";
 import { newGame, details, removeGame, openGame } from "./games.js";
 import { kit, shirt } from "./jerseys.js";
 import { minutes, rotate, plan } from "./substitutions.js";
@@ -73,7 +80,7 @@ export function draw() {
     state.game.total +
     " min</small><select aria-label=Formation data-formation>" +
     options([...systems[state.game.n], "Custom"], s.f) +
-    '</select><button data-action="details">Edit</button><button data-action="duplicate">Duplicate</button></div><nav>' +
+    '</select><button data-action="resetFormation">Reset formation</button><button data-action="details">Edit</button><button data-action="duplicate">Duplicate</button></div><nav>' +
     state.game.shifts
       .map(
         (x, i) =>
@@ -199,6 +206,7 @@ const actions = {
     state.shiftIndex = index;
     draw();
   },
+  resetFormation,
   rotate,
   carry,
   print: () => window.print(),
