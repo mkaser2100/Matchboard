@@ -23,7 +23,18 @@ export function build(date, opp, n, total, step, names) {
       slots: copy(slots),
       f,
     });
-  return { date, opp, n, total, step, names: [...names], shifts };
+  const createdAt = new Date().toISOString();
+  return {
+    date,
+    opp,
+    n,
+    total,
+    step,
+    names: [...names],
+    shifts,
+    createdAt,
+    updatedAt: createdAt,
+  };
 }
 export function edit(i) {
   let a = current().slots,

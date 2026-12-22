@@ -26,7 +26,8 @@ const storage = {
     sessionStorage.removeItem(k);
   },
 };
-export function change() {
+export function change(gameEdited = true) {
+  if (gameEdited && state.game) state.game.updatedAt = new Date().toISOString();
   version++;
   state.dirty = true;
   screens.draw();

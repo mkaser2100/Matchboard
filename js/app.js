@@ -28,7 +28,15 @@ import {
   carry,
   bind,
 } from "./lineup.js?v=smart1";
-import { newGame, details, removeGame, openGame } from "./games.js?v=smart1";
+import {
+  newGame,
+  details,
+  removeGame,
+  removeListedGame,
+  openGame,
+  formatGameTimestamp,
+  gameRecency,
+} from "./games.js?v=smart1";
 import { kit, shirt } from "./jerseys.js";
 import { minutes, plan } from "./substitutions.js?v=smart1";
 export function theme(v) {
@@ -51,13 +59,17 @@ export function draw() {
       (state.team.games.length
         ? state.team.games
             .map((x, i) => [x, i])
-            .sort(([a], [b]) => b.date.localeCompare(a.date))
-            .map(
-              ([x, i]) =>
-                '<button class=wide data-action="openGame" data-index="' +
-                i +
-                '">' +
-                x.date +
+            .sort(
+              ([a, ai], [b, bi]) =>
+                b.date.localeCompare(a.date) ||
+                gameRecency(b) - gameRecency(a) ||
+                ai - bi,
+            )
+            .map(([x, i]) => {
+              const created = formatGameTimestamp(x.createdAt);
+              const updated = formatGameTimestamp(x.updatedAt);
+              const title =
+                esc(x.date) +
                 (x.opp ? " · vs " + esc(x.opp) : "") +
                 " · " +
                 x.n +
@@ -65,9 +77,29 @@ export function draw() {
                 x.n +
                 " · " +
                 x.total +
-                " min</button>",
-            )
-            .join("")
+                " min";
+              const legacy = !created
+                ? " · Saved list position " + (i + 1)
+                : "";
+              return (
+                '<div class="game-list-row"><button class="wide game-card" data-action="openGame" data-index="' +
+                i +
+                '"><span class="game-card-title">' +
+                title +
+                "</span><small>Created " +
+                esc(created || "— unavailable") +
+                esc(legacy) +
+                "</small><small>Last edited " +
+                esc(updated || "— unavailable") +
+                '</small></button><button class="game-delete" data-action="removeListedGame" data-index="' +
+                i +
+                '" aria-label="Delete game plan ' +
+                (i + 1) +
+                '">Delete</button></div>'
+              );
+            })
+            .join("") +
+          '<small class="game-list-note">Same game date: most recently edited first. Plans without timestamps keep their original order.</small>'
         : '<p>Your roster is ready. Set a date and shift length to get started.</p><button class=primary data-action="newGame">Plan first game</button>') +
       "</section>";
     return;
@@ -209,6 +241,7 @@ const actions = {
   newTeam: () => roster(true),
   roster: () => roster(),
   removeGame,
+  removeListedGame,
   teams: () => {
     home();
   },

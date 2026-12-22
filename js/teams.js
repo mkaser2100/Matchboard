@@ -74,6 +74,7 @@ export function roster(fresh = false) {
         return false;
       }
       // Append only. Slot and backup IDs are indexes into this game’s names.
+      const previousCount = game?.names.length;
       if (game) {
         for (const name of names) {
           const id = key(name);
@@ -90,7 +91,7 @@ export function roster(fresh = false) {
         state.team = t;
         state.game = null;
       }
-      change();
+      change(!!game && game.names.length !== previousCount);
     },
   );
 

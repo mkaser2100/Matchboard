@@ -17,7 +17,7 @@ export function kit() {
     "Apply",
     (d) => {
       state.team.kit = d;
-      change();
+      change(false);
     },
   );
 }

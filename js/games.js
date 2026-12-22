@@ -38,6 +38,7 @@ export function newGame(template) {
         ? { ...copy(template), date: d.date, opp: d.opp }
         : build(d.date, d.opp.trim(), +d.n, +d.total, +d.step, names);
       if (template) {
+        state.game.createdAt = state.game.updatedAt = new Date().toISOString();
         delete state.game.trials;
         for (const s of state.game.shifts) {
           delete s.locked;
@@ -66,12 +67,61 @@ export function details() {
     },
   );
 }
+// Store UTC timestamps and show them in the coach's local time zone.
+export function formatGameTimestamp(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "";
+  return new Intl.DateTimeFormat(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    second: "2-digit",
+    timeZoneName: "short",
+  }).format(date);
+}
+export function gameRecency(game) {
+  const value = Date.parse(game.updatedAt || game.createdAt || "");
+  return Number.isFinite(value) ? value : -Infinity;
+}
 export function removeGame() {
-  if (!confirm("Delete this game and all shifts?")) return;
-  state.team.games.splice(state.team.games.indexOf(state.game), 1);
-  state.game = null;
-  modal.close();
-  change();
+  removeListedGame(state.team?.games.indexOf(state.game));
+}
+export function removeListedGame(index) {
+  const game = state.team?.games[index];
+  if (!game) return;
+  const timestamp = formatGameTimestamp(game.updatedAt || game.createdAt);
+  const description =
+    game.date +
+    (game.opp ? " vs " + game.opp : "") +
+    " · " +
+    game.n +
+    "v" +
+    game.n +
+    " · " +
+    game.total +
+    " min" +
+    "\n" +
+    (timestamp
+      ? "Last edited " + timestamp
+      : "Saved list position " + (index + 1));
+  if (
+    !confirm(
+      "Delete this game and all its shifts?\n\n" +
+        description +
+        "\n\nClick Save afterward to remove it from your saved account.",
+    )
+  )
+    return;
+  state.team.games.splice(index, 1);
+  if (state.game === game) {
+    state.game = null;
+    state.shiftIndex = 0;
+  }
+  if (modal.open) modal.close();
+  change(false);
 }
 export function openGame(i) {
   state.game = state.team.games[i];
