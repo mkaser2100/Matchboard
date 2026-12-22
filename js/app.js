@@ -12,7 +12,13 @@ import {
   nameOf,
 } from "./shared.js";
 import { connect } from "./supabase.js";
-import { home, pick, roster } from "./teams.js";
+import {
+  home,
+  pick,
+  roster,
+  benchOptions,
+  addToGame,
+} from "./teams.js?v=bench2";
 import {
   systems,
   build,
@@ -127,6 +133,7 @@ export function draw() {
     state.game.names
       .flatMap((x, j) => (a.some((p) => p.id === j) ? [] : [esc(x)]))
       .join(" · ") +
+    benchOptions() +
     "</section><section><h3>Planned minutes</h3>" +
     minutes()
       .map(
@@ -183,6 +190,7 @@ Object.assign(screens, { draw, home });
 connect();
 
 const actions = {
+  addToGame,
   close: () => modal.close(),
   sample,
 

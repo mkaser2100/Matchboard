@@ -57,7 +57,7 @@ export function roster(fresh = false) {
       esc(t.roster.join("\n")) +
       "</textarea></label>" +
       (game
-        ? '<div id="gameAdditions"></div><small>Checked players join this game on the bench. Existing shifts and other games stay unchanged.</small>'
+        ? '<div id="gameAdditions"></div><small>Select any missing players above to include them in this game. You can also add them directly under Bench. Existing shifts and other games stay unchanged.</small>'
         : "<small>To add players to an existing game, open it and select Roster.</small>"),
     fresh ? "Create team" : "Apply roster",
     (d) => {
@@ -121,4 +121,33 @@ export function roster(fresh = false) {
   }
   input.oninput = refresh;
   refresh();
+}
+
+// Keep absences explicit. Only append to preserve all existing player indexes.
+function missingFromGame(name) {
+  return !state.game.names.some(
+    (n) => n.trim().toLowerCase() === name.trim().toLowerCase(),
+  );
+}
+export function benchOptions() {
+  const buttons = state.team.roster
+    .map((name, index) =>
+      missingFromGame(name)
+        ? '<button class="wide" data-action="addToGame" data-index="' +
+          index +
+          '">+ Add ' +
+          esc(name) +
+          "</button>"
+        : "",
+    )
+    .join("");
+  return buttons
+    ? "<div><p>On the team but missing from this game</p>" + buttons + "</div>"
+    : "";
+}
+export function addToGame(index) {
+  const name = state.team.roster[index];
+  if (!name || !state.game || !missingFromGame(name)) return;
+  state.game.names.push(name);
+  change();
 }
