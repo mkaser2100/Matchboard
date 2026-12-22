@@ -37,6 +37,10 @@ export function newGame(template) {
       state.game = template
         ? { ...copy(template), date: d.date, opp: d.opp }
         : build(d.date, d.opp.trim(), +d.n, +d.total, +d.step, names);
+      if (!template)
+        state.game.settings = {
+          ...state.team.rotationPreferences?.[state.game.n],
+        };
       if (template) {
         state.game.createdAt = state.game.updatedAt = new Date().toISOString();
         delete state.game.trials;

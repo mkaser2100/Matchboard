@@ -1,6 +1,12 @@
 import { state, modal, $, esc, roleFor } from "./shared.js";
 import { model, panel, profileForm } from "./playerProfiles.js";
-import { kind, requiredKeeper, keeperChangeAllowed } from "./optimizer.js";
+import {
+  kind,
+  hardIssues,
+  restLimit,
+  substitutionGoal,
+  rotationPreferences,
+} from "./optimizer.js";
 import { change } from "./supabase.js";
 let worker;
 modal.addEventListener("close", () => {
@@ -17,14 +23,19 @@ function generate(m) {
   const error = (msg) => {
     worker?.terminate();
     worker = null;
-    box.textContent = msg;
+    box.textContent =
+      msg +
+      "\nView shifts & locks to inspect conflicts in your current lineup.";
     $("#profiles")
       ?.querySelectorAll("input,select,button")
       .forEach((el) => (el.disabled = false));
   };
-  worker = new Worker(new URL("./solveWorker.js", import.meta.url), {
-    type: "module",
-  });
+  worker = new Worker(
+    new URL("./solveWorker.js?v=20261222-rotation3", import.meta.url),
+    {
+      type: "module",
+    },
+  );
   worker.onerror = () =>
     error(
       "Planner unavailable. Check the worker and HiGHS files in your deployment.",
@@ -55,38 +66,20 @@ function apply(rows) {
 }
 const getRole = (s, ids, i) => s.roles[ids.indexOf(i)] || 0;
 export function review(m, rows) {
-  const errors = [],
+  const hard = hardIssues(m, rows);
+  const errors = hard.map((x) => x.message),
     notes = [],
     totals = [];
   const { players: P, settings: c, shifts: S } = m;
   for (const [t, s] of S.entries()) {
     const row = rows[t],
       prev = rows[t - 1];
-    const required = requiredKeeper(c, s, m.total);
-    if (required >= 0 && row[s.roles.indexOf(1)] !== required)
-      errors.push("Keeper selection conflict in shift " + (t + 1) + ".");
-    if (new Set(row).size !== m.n || row.some((i) => !P[i]))
-      errors.push("Invalid shift " + (t + 1));
-    if (
-      row.some(
-        (id, j) =>
-          id !== s.ids[j] &&
-          (s.locked ||
-            t < c.from ||
-            (!t && c.start) ||
-            s.locks.includes(id) ||
-            s.locks.includes(s.ids[j])),
-      )
-    )
-      errors.push("Shift " + (t + 1) + " has a fixed assignment.");
     if (t) {
-      if (row.filter((i) => !prev.includes(i)).length > c.subs)
-        notes.push("Shift " + (t + 1) + " exceeds the substitution goal.");
       if (
-        !keeperChangeAllowed(c, s, m.total) &&
-        row[s.roles.indexOf(1)] !== prev[S[t - 1].roles.indexOf(1)]
+        row.filter((i) => !prev.includes(i)).length >
+        substitutionGoal(c, m.n, P.length)
       )
-        errors.push("Keeper changes in shift " + (t + 1) + ".");
+        notes.push("Shift " + (t + 1) + " exceeds the substitution goal.");
       if (c.continuity)
         for (const group of [
           [4, 5],
@@ -114,48 +107,43 @@ export function review(m, rows) {
     let min = 0,
       primary = 0,
       field = 0,
-      secondary = 0,
       trial = 0,
       on = 0,
-      off = 0,
-      maxOn = 0,
-      maxOff = 0;
+      maxOn = 0;
     S.forEach((s, t) => {
       const r = getRole(s, rows[t], i),
         k = kind(p, r),
         d = s.end - s.start;
-      if (k === "invalid")
-        errors.push(
-          p.name + " isn’t approved for #" + r + " in shift " + (t + 1) + ".",
-        );
       if (r) min += d;
       if (r && r !== 1) field += d;
       if (k === "primary") primary += d;
       if (k === "trial") trial++;
-      if (["trial", "secondary"].includes(k)) secondary++;
       maxOn = Math.max(maxOn, (on = r ? on + 1 : 0));
-      maxOff = Math.max(maxOff, (off = r ? 0 : off + 1));
     });
     totals.push(min);
-    if (p.dev && trial !== 1)
-      errors.push(p.name + " needs exactly one shift at #" + p.dev + ".");
-    if (secondary > c.cap)
-      errors.push(p.name + " exceeds the secondary limit.");
     const issues = [];
+    if (p.dev && !trial)
+      issues.push("development at #" + p.dev + " not achieved");
     if (c.mode === "Custom" && p.target !== min)
       issues.push(min + " of " + p.target + " min");
     if (p.main !== 1 && field && primary * 100 < field * c.primary)
       issues.push(Math.round((primary * 100) / field) + "% primary");
-    if (maxOff > c.rest) issues.push(maxOff + " consecutive rests");
     if (maxOn > c.run) issues.push(maxOn + " consecutive shifts on");
     if (!min) issues.push("no playing time");
     if (issues.length) notes.push(p.name + " · " + issues.join(", "));
   }
-  return { errors, notes, totals };
+  return { errors, notes, totals, hard };
 }
 export function matrix(proposed = null, m = model()) {
   const rows = proposed || m.shifts.map((s) => s.ids);
-  const { errors, notes, totals } = review(m, rows);
+  const { errors, notes, totals, hard } = review(m, rows);
+  const conflicts = new Map();
+  for (const issue of hard)
+    for (const [i, t] of issue.cells) {
+      const key = i + "," + t;
+      conflicts.set(key, [...(conflicts.get(key) || []), issue.message]);
+    }
+  const limit = restLimit(m.settings);
   const S = m.shifts;
   const label = (s, i) => s.locked || s.locks.includes(i);
   panel(
@@ -168,6 +156,14 @@ export function matrix(proposed = null, m = model()) {
         : "") +
       "</div>" +
       "<p>Tap a cell to edit or lock it. Tap a shift time to lock the whole shift. Times show minutes from kickoff.</p>" +
+      "<small>Mandatory: maximum " +
+      limit +
+      " consecutive rest" +
+      (limit === 1 ? "" : "s") +
+      (rotationPreferences(m.settings).requireBothHalves
+        ? " · everyone plays in both halves"
+        : "") +
+      ". Red cells indicate conflicts.</small>" +
       '<div class="row key">' +
       ["primary", "secondary", "trial", "keeper", "bench", "invalid"]
         .map(
@@ -199,7 +195,8 @@ export function matrix(proposed = null, m = model()) {
             "</th>" +
             S.map((s, t) => {
               const r = getRole(s, rows[t], i),
-                k = kind(p, r);
+                k = kind(p, r),
+                reason = conflicts.get(i + "," + t);
               return (
                 '<td><button data-cell="' +
                 i +
@@ -209,8 +206,10 @@ export function matrix(proposed = null, m = model()) {
                 esc(p.name) +
                 " · " +
                 (r ? esc(roleFor(r, state.game.shifts[t])) : "Bench") +
+                (reason ? " · " + esc(reason.join(" ")) : "") +
                 '" class="' +
                 k +
+                (reason ? " rule-conflict" : "") +
                 '">' +
                 (label(s, i) ? "🔒" : "") +
                 (k === "trial" ? "★" : "") +
@@ -225,6 +224,7 @@ export function matrix(proposed = null, m = model()) {
         .join("") +
       "</tbody></table></div>" +
       "<div role=alert id=gridError>" +
+      (errors.length ? "<strong>Mandatory rule conflicts</strong><br>" : "") +
       errors.map(esc).join("<br>") +
       "</div>" +
       (notes.length
@@ -349,11 +349,14 @@ export function matrix(proposed = null, m = model()) {
               if (old >= 0) a[old] = a[+v];
               a[+v] = i;
             }
-            const issues = review(m, candidate).errors.filter(
-              (x) => !errors.includes(x),
+            const existing = new Set(hard.flatMap((x) => x.keys));
+            const issues = hardIssues(m, candidate).filter((x) =>
+              x.keys.some((k) => !existing.has(k)),
             );
             if (issues.length) {
-              $("#swapError").textContent = issues.join(" ");
+              $("#swapError").textContent = issues
+                .map((x) => x.message)
+                .join(" ");
               return;
             }
             row.splice(0, row.length, ...a);

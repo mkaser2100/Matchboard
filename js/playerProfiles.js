@@ -1,14 +1,19 @@
 import { state, positionNumber, roleFor, esc, modal, $ } from "./shared.js";
 import { change } from "./supabase.js";
-import { kind } from "./optimizer.js";
+import {
+  kind,
+  rotationPreferences,
+  restLimit,
+  substitutionGoal,
+  halfShifts,
+} from "./optimizer.js";
 export const defaults = {
   mode: "Balanced",
   keeper: "Halves",
   cap: 2,
   primary: 70,
-  rest: 1,
+  ...rotationPreferences(),
   run: 4,
-  subs: 4,
   start: true,
   continuity: true,
   backups: true,
@@ -47,7 +52,12 @@ export function model(from = 0) {
   return {
     players,
     shifts,
-    settings: { ...defaults, ...g.settings, from },
+    settings: {
+      ...defaults,
+      ...g.settings,
+      ...rotationPreferences(g.settings),
+      from,
+    },
     total: g.total,
     n: g.n,
   };
@@ -178,7 +188,7 @@ export function profileForm(build) {
     "</label>";
   panel(
     "Build sub plan",
-    '<form id="profiles"><p>Review suggested roles before building. #4/5 and #2/3 are interchangeable. A development pick requires exactly one shift there, counts toward the secondary limit and stays specific to this game.</p>' +
+    '<form id="profiles"><p>Review suggested roles before building. #4/5 and #2/3 are interchangeable. A development pick aims for one shift there, counts toward the secondary limit and stays specific to this game. Mandatory rotation rules take priority.</p>' +
       '<div class="scroll"><table><thead><tr><th>Player</th><th>Primary</th><th>Secondary 1</th><th>Secondary 2</th><th>★ Development</th><th>GK eligible</th><th>Target min</th></tr></thead><tbody>' +
       P.map(
         (p) =>
@@ -202,7 +212,7 @@ export function profileForm(build) {
           number("Target", Math.min(p.target, total), total, 0.5) +
           "</td></tr>",
       ).join("") +
-      '</tbody></table></div><p id=budget></p><div id=tradeoff role=status></div><div class="prefs"><label>Minutes strategy' +
+      '</tbody></table></div><p id=budget></p><div class="prefs"><label>Minutes strategy' +
       choice("mode", C.mode, ["Balanced", "Equal", "Custom"]) +
       "</label><label>Keeper rotation" +
       choice("keeper", C.keeper, ["Halves", "Full game", "Flexible"]) +
@@ -214,13 +224,30 @@ export function profileForm(build) {
       ) +
       "</label></div>" +
       halves.map(halfControls).join("") +
-      "<details><summary>Rotation rules</summary><div class=prefs>" +
+      '<div class="playing-rules"><h3>Playing time rules</h3>' +
+      check(
+        "allowConsecutiveRests",
+        "Allow consecutive rests",
+        C.allowConsecutiveRests,
+      ) +
+      check(
+        "requireBothHalves",
+        "Require playing time in both halves",
+        C.requireBothHalves,
+      ) +
+      '<div class="prefs"><label id="restLabel">Maximum consecutive rests' +
+      number("rest", C.rest, Math.max(2, S.length, C.rest), 1, 2) +
+      "</label></div>" +
+      check("autoSubs", "Automatic substitutions per shift", C.autoSubs) +
+      '<div class="prefs"><label id="subsLabel">Subs per change goal' +
+      number("subs", Math.min(n, C.subs), n) +
+      "</label></div>" +
+      '<small id="rotationSummary"></small><p id="rotationWarning" role="status"></p><small>These rules apply to goalkeepers too. Minute targets may be exceeded to meet them. Your choices are remembered for new games of this format.</small></div>' +
+      "<details><summary>Other rotation rules</summary><div class=prefs>" +
       [
         ["cap", "Secondary shifts (hard limit)", S.length],
         ["primary", "Primary outfield % goal", 100],
-        ["rest", "Bench streak goal", S.length],
         ["run", "Playing streak goal", S.length],
-        ["subs", "Subs per change goal", n],
       ]
         .map(
           ([k, l, m]) =>
@@ -262,18 +289,53 @@ export function profileForm(build) {
       $("#" + key + "AtLabel").style.display =
         halvesMode && +val(key + "Relief") >= 0 ? "grid" : "none";
     }
-    const bench = P.length - n,
-      short = bench - Number(val("subs"));
-    $("#tradeoff").textContent =
-      Number(val("rest")) === 1 && short > 0 && S.length > 1
-        ? "With " +
-          bench +
-          " on the bench, changing " +
-          val("subs") +
-          " players leaves " +
-          short +
-          " sitting again. Raise the substitution goal under Rotation rules or allow consecutive rests."
-        : "";
+    const r = {
+      allowConsecutiveRests: $("#allowConsecutiveRests").checked,
+      requireBothHalves: $("#requireBothHalves").checked,
+      autoSubs: $("#autoSubs").checked,
+      rest: Number(val("rest")),
+      subs: Number(val("subs")),
+    };
+    const bench = Math.max(0, P.length - n),
+      limit = restLimit(r),
+      goal = substitutionGoal(r, n, P.length);
+    $("#restLabel").style.display = r.allowConsecutiveRests ? "grid" : "none";
+    $("#subsLabel").style.display = r.autoSubs ? "none" : "grid";
+    $("#rotationSummary").textContent =
+      "Mandatory: at most " +
+      limit +
+      " consecutive bench shift" +
+      (limit === 1 ? "" : "s") +
+      (r.requireBothHalves ? " · everyone plays in both halves" : "") +
+      ". Substitution goal: " +
+      goal +
+      " per change (" +
+      bench +
+      " on the bench).";
+    const warnings = [];
+    if (
+      !r.autoSubs &&
+      !r.allowConsecutiveRests &&
+      r.subs < bench &&
+      S.length > 1
+    )
+      warnings.push(
+        "The substitution goal is raised to " +
+          goal +
+          " while consecutive rests are prohibited.",
+      );
+    if (S.length > limit && P.length > n * (limit + 1))
+      warnings.push(
+        "Too many available players for this rest limit. Select fewer players or allow longer rests.",
+      );
+    if (
+      r.requireBothHalves &&
+      halfShifts(S, total).some((h) => h.length * n < P.length)
+    )
+      warnings.push(
+        "Too few lineup spots in a half for every player. Shorten shifts or change the both-halves requirement.",
+      );
+    $("#rotationWarning").textContent = warnings.join(" ");
     const sum = rows.reduce(
       (a, row) => a + Number(row.querySelector("[type=number]").value),
       0,
@@ -312,10 +374,6 @@ export function profileForm(build) {
           p.name +
             " already plays that role as a primary. Choose a different development role.",
         );
-      if (dev && +val("cap") === 0)
-        throw Error(
-          "Development shifts require a secondary limit of at least one.",
-        );
       profiles[p.key] = { main, alt, alt2, gk, target };
       trials[p.key] = dev;
     }
@@ -346,9 +404,20 @@ export function profileForm(build) {
         );
     for (const k of ["cap", "primary", "rest", "run", "subs"])
       settings[k] = +val(k);
-    for (const k of ["start", "continuity", "backups"])
+    for (const k of [
+      "start",
+      "continuity",
+      "backups",
+      "allowConsecutiveRests",
+      "requireBothHalves",
+      "autoSubs",
+    ])
       settings[k] = $("#" + k).checked;
     Object.assign(state.game, { profiles, trials, settings });
+    state.team.rotationPreferences = {
+      ...state.team.rotationPreferences,
+      [n]: rotationPreferences(settings),
+    };
     if ($("#rememberRoles").checked)
       state.team.profiles = { ...state.team.profiles, ...profiles };
     change();

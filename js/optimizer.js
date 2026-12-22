@@ -26,7 +26,251 @@ export function requiredKeeper(c, s, total) {
     return c[key + "Relief"];
   return c[key] ?? -1;
 }
-export function solve(model, highs) {
+// The four rotation preferences are stored on the game and remembered per team/format.
+export function rotationPreferences(c = {}) {
+  return {
+    allowConsecutiveRests: c.allowConsecutiveRests === true,
+    rest: Math.max(2, Number.isInteger(c.rest) ? c.rest : 2),
+    requireBothHalves: c.requireBothHalves !== false,
+    autoSubs: c.autoSubs !== false,
+    subs: Math.max(0, Number.isInteger(c.subs) ? c.subs : 4),
+  };
+}
+export function restLimit(c) {
+  const r = rotationPreferences(c);
+  return r.allowConsecutiveRests ? r.rest : 1;
+}
+export function substitutionGoal(c, n, count) {
+  const r = rotationPreferences(c);
+  const bench = Math.max(0, count - n);
+  return Math.min(
+    n,
+    r.autoSubs ? bench : Math.max(r.subs, restLimit(c) === 1 ? bench : 0),
+  );
+}
+// A shift contributes to a half if it includes positive playing time in that half.
+export function halfShifts(shifts, total) {
+  return [
+    shifts.flatMap((s, t) => (s.start < total / 2 && s.end > 0 ? [t] : [])),
+    shifts.flatMap((s, t) => (s.start < total && s.end > total / 2 ? [t] : [])),
+  ];
+}
+const fixedShift = (c, s, t) =>
+  s.locked || t < (c.from ?? 0) || (!t && c.start);
+const roleAt = (s, row, i) => s.roles[row.indexOf(i)] || 0;
+const span = (S, a, b) => S[a].start + "′–" + S[b].end + "′";
+
+// Shared validation is also run on solver output, including an incumbent returned at a time limit.
+export function hardIssues(m, rows) {
+  const { players: P, shifts: S, settings: c, total, n } = m;
+  const issues = [];
+  const add = (key, message, cells = [], keys = [key]) =>
+    issues.push({ key, message, cells, keys });
+  const limit = restLimit(c),
+    halves = halfShifts(S, total);
+  S.forEach((s, t) => {
+    const row = rows[t] || [],
+      prev = rows[t - 1] || [];
+    if (row.length !== n || new Set(row).size !== n || row.some((i) => !P[i])) {
+      add(
+        "lineup-" + t,
+        "Shift " +
+          (t + 1) +
+          " must have " +
+          n +
+          " different available players.",
+        P.map((_, i) => [i, t]),
+      );
+    }
+    const j = s.roles.indexOf(1),
+      keeper = row[j],
+      required = requiredKeeper(c, s, total);
+    if (j < 0 || (required >= 0 && keeper !== required)) {
+      const cells = [keeper, required].filter((i) => P[i]).map((i) => [i, t]);
+      add(
+        "keeper-" + t,
+        "Keeper selection conflict in shift " + (t + 1) + ".",
+        cells,
+      );
+    }
+    if (
+      t &&
+      !keeperChangeAllowed(c, s, total) &&
+      keeper !== prev[S[t - 1].roles.indexOf(1)]
+    ) {
+      add(
+        "keeper-change-" + t,
+        "Keeper changes outside an approved handoff at " + s.start + "′.",
+        [keeper, prev[S[t - 1].roles.indexOf(1)]]
+          .filter((i) => P[i])
+          .map((i) => [i, t]),
+      );
+    }
+    P.forEach((p, i) => {
+      const r = roleAt(s, row, i);
+      if (kind(p, r) === "invalid")
+        add(
+          "role-" + i + "-" + t,
+          p.name + " isn’t approved for #" + r + " in shift " + (t + 1) + ".",
+          [[i, t]],
+        );
+      if (
+        (fixedShift(c, s, t) || s.locks.includes(i)) &&
+        roleAt(s, s.ids, i) !== r
+      )
+        add(
+          "lock-" + i + "-" + t,
+          p.name + " has a fixed assignment in shift " + (t + 1) + ".",
+          [[i, t]],
+        );
+    });
+  });
+  P.forEach((p, i) => {
+    const alt = [],
+      trial = [];
+    let offStart = -1;
+    function endRest(end) {
+      if (offStart < 0) return;
+      const length = end - offStart;
+      if (length > limit) {
+        const times = Array.from({ length }, (_, j) => offStart + j);
+        add(
+          "rest-" + i + "-" + offStart,
+          p.name +
+            " · " +
+            length +
+            " consecutive rests (" +
+            span(S, offStart, end - 1) +
+            "). Maximum " +
+            limit +
+            ".",
+          times.map((t) => [i, t]),
+          times.slice(limit).map((t) => "rest-window-" + i + "-" + (t - limit)),
+        );
+      }
+      offStart = -1;
+    }
+    S.forEach((s, t) => {
+      const r = roleAt(s, rows[t] || [], i),
+        k = kind(p, r);
+      if (!r && offStart < 0) offStart = t;
+      if (r) endRest(t);
+      if (k === "trial") trial.push(t);
+      if (k === "secondary" || k === "trial") alt.push(t);
+    });
+    endRest(S.length);
+    if (alt.length > c.cap)
+      add(
+        "cap-" + i,
+        p.name + " exceeds the secondary limit.",
+        alt.map((t) => [i, t]),
+      );
+    if (trial.length > 1)
+      add(
+        "trial-" + i,
+        p.name + " has more than one development shift.",
+        trial.map((t) => [i, t]),
+      );
+    if (rotationPreferences(c).requireBothHalves)
+      halves.forEach((times, h) => {
+        if (!times.some((t) => rows[t]?.includes(i)))
+          add(
+            "half-" + i + "-" + h,
+            p.name +
+              " has no playing time in the " +
+              (h ? "second" : "first") +
+              " half.",
+            times.map((t) => [i, t]),
+          );
+      });
+  });
+  return issues;
+}
+
+// Detect obvious impossibilities before optimization, including a fixed goalkeeper with no outfield role.
+function possiblePlay(m, i, t) {
+  const { players: P, shifts: S, settings: c, total } = m;
+  const s = S[t],
+    req = requiredKeeper(c, s, total);
+  const pos = s.ids.indexOf(i);
+  if (fixedShift(c, s, t) || s.locks.includes(i)) {
+    return (
+      pos >= 0 &&
+      kind(P[i], s.roles[pos]) !== "invalid" &&
+      (req < 0 || (s.roles[pos] === 1 ? req === i : req !== i))
+    );
+  }
+  return s.roles.some(
+    (r, j) =>
+      kind(P[i], r) !== "invalid" &&
+      !(s.locks.includes(s.ids[j]) && s.ids[j] !== i) &&
+      (req < 0 || (r === 1 ? req === i : req !== i)),
+  );
+}
+
+export function rotationConflict(m) {
+  const { players: P, shifts: S, settings: c, total, n } = m;
+  const limit = restLimit(c);
+  if (S.length > limit && P.length > n * (limit + 1))
+    return (
+      "With " +
+      P.length +
+      " players and " +
+      n +
+      " spots, the " +
+      limit +
+      "-shift rest limit is impossible. Select fewer available players or allow longer rests."
+    );
+  const halves = halfShifts(S, total);
+  if (rotationPreferences(c).requireBothHalves) {
+    for (let h = 0; h < 2; h++) {
+      if (halves[h].length * n < P.length)
+        return (
+          "There are too few lineup spots in the " +
+          (h ? "second" : "first") +
+          " half for every player. Use shorter shifts, select fewer available players, or turn off the both-halves rule."
+        );
+    }
+  }
+  const available = P.map((_, i) => S.map((_, t) => possiblePlay(m, i, t)));
+  const action =
+    "Approve an outfield/secondary role, adjust goalkeeper rotation, release conflicting locks, generate from an earlier shift, or change the rest or both-halves rule.";
+  const problems = [];
+  P.forEach((p, i) => {
+    const a = available[i];
+    for (let t = 0; t + limit < S.length; t++) {
+      if (!a.slice(t, t + limit + 1).some(Boolean)) {
+        problems.push(
+          p.name +
+            " cannot play in any shift at " +
+            span(S, t, t + limit) +
+            ". " +
+            (p.gk
+              ? "Check their goalkeeper and outfield roles."
+              : "Check approved positions and locks."),
+        );
+        break;
+      }
+    }
+    if (rotationPreferences(c).requireBothHalves)
+      halves.forEach((times, h) => {
+        if (!times.some((t) => a[t]))
+          problems.push(
+            p.name +
+              " has no eligible, unlocked assignment in the " +
+              (h ? "second" : "first") +
+              " half.",
+          );
+      });
+  });
+  return problems.length
+    ? problems.slice(0, 4).join("\n") +
+        (problems.length > 4 ? "\nMore players have similar conflicts." : "") +
+        "\n" +
+        action
+    : "";
+}
+export function solve(model, highs, diagnostic = false) {
   const { players: P, shifts: S, settings: C, total, n } = model;
   const ids = P.map((_, i) => i),
     times = S.map((_, t) => t);
@@ -82,6 +326,17 @@ export function solve(model, highs) {
       const z = "z" + serial++;
       cost.push(term(z, penalty));
       list = [...list, term(z, op === ">=" ? 1 : -1)];
+    }
+    if (!list.length) {
+      if (
+        (op === ">=" && 0 >= rhs) ||
+        (op === "<=" && 0 <= rhs) ||
+        (op === "=" && rhs === 0)
+      )
+        return;
+      fail(
+        "An assignment rule has no eligible players. Check approved positions and locks.",
+      );
     }
     rules.push(" c" + rules.length + ": " + expr(list) + " " + op + " " + rhs);
   }
@@ -176,7 +431,7 @@ export function solve(model, highs) {
       rule(
         ids.map((i) => term("in" + t + "_" + i)),
         "<=",
-        C.subs,
+        substitutionGoal(C, n, P.length),
         35,
       );
       for (const group of [
@@ -206,7 +461,17 @@ export function solve(model, highs) {
       }
     }
   }
+  const conflict = rotationConflict(model);
+  if (conflict) fail(conflict);
+  const halves = halfShifts(S, total);
   for (const [i, p] of P.entries()) {
+    if (rotationPreferences(C).requireBothHalves)
+      for (const half of halves)
+        rule(
+          half.flatMap((t) => play(t, i)),
+          ">=",
+          1,
+        );
     const mins = [],
       alt = [],
       trial = [],
@@ -226,22 +491,21 @@ export function solve(model, highs) {
           );
       });
       for (const [limit, bench] of [
-        [C.rest, true],
+        [restLimit(C), true],
         [C.run, false],
       ]) {
         if (t < limit) continue;
         const window = times.slice(t - limit, t + 1).flatMap((h) => play(h, i));
-        if (bench) rule(window, ">=", 1, 45);
+        if (bench) rule(window, ">=", 1);
         else rule(window, "<=", limit, 10);
       }
     }
     if (!mins.length)
       fail(p.name + " has no approved role in these formations.");
     if (alt.length) rule(alt, "<=", C.cap);
-    if (p.dev) {
-      if (!trial.length)
-        fail(p.name + " needs #" + p.dev + " but it is unavailable.");
-      rule(trial, "=", 1);
+    if (p.dev && trial.length) {
+      rule(trial, "<=", 1);
+      rule(trial, ">=", 1, 2000);
     }
     if (share.length) rule(share, ">=", 0, 0.03);
     const target = C.mode === "Custom" ? p.target : (total * n) / P.length;
@@ -265,21 +529,69 @@ export function solve(model, highs) {
   ].join("\n");
   const result = highs.solve(lp, {
     output_flag: false,
-    time_limit: 8,
+    time_limit: diagnostic ? 3 : 12,
     mip_rel_gap: 0.015,
   });
-  if (result.Status === "Infeasible")
+  if (result.Status === "Infeasible") {
+    if (
+      !diagnostic &&
+      (restLimit(C) < S.length || rotationPreferences(C).requireBothHalves)
+    ) {
+      let relaxed;
+      try {
+        relaxed = solve(
+          {
+            ...model,
+            settings: {
+              ...C,
+              allowConsecutiveRests: true,
+              rest: S.length,
+              requireBothHalves: false,
+            },
+          },
+          highs,
+          true,
+        );
+      } catch {}
+      if (relaxed) {
+        const conflicts = hardIssues(model, relaxed).filter(
+          (x) => x.key.startsWith("rest-") || x.key.startsWith("half-"),
+        );
+        if (conflicts.length)
+          fail(
+            "No plan satisfies all mandatory rotation rules. A diagnostic lineup would have these conflicts (it was not applied):\n" +
+              conflicts
+                .slice(0, 5)
+                .map((x) => x.message)
+                .join("\n") +
+              (conflicts.length > 5
+                ? "\nOther players also have conflicts."
+                : "") +
+              "\nTry approving another position, adjusting keeper assignments or locks, or explicitly allowing longer rests.",
+          );
+      }
+    }
     fail(
-      "No legal plan. Check locked assignments, keeper coverage, the secondary limit and competing development requests. Try increasing the secondary limit or unlocking a shift.",
+      "No legal plan. Check keeper coverage, locked shifts and each player’s approved positions. Try approving an additional role, increasing the secondary-shift limit, or adjusting the rotation rules.",
     );
+  }
   const rows = S.map((s, t) =>
     s.roles.map((r, j) =>
       ids.find((i) => result.Columns?.[X[t][i][j]]?.Primal > 0.5),
     ),
   );
-  if (rows.some((row) => row.includes(undefined) || new Set(row).size !== n))
+  const invalid = hardIssues(model, rows);
+  if (invalid.length)
     fail(
-      "No complete plan found within 8 seconds. Check coverage or relax a constraint.",
+      (result.Status === "Optimal"
+        ? "The planner returned an invalid assignment."
+        : "No valid plan found within the search time.") +
+        "\n" +
+        invalid
+          .slice(0, 4)
+          .map((x) => x.message)
+          .join("\n") +
+        "\nCheck approved roles, keeper assignments and locks, or adjust rotation rules.",
     );
   return rows;
 }
