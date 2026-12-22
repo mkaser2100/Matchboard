@@ -17,6 +17,7 @@ export const $ = (s) => document.querySelector(s),
       .replaceAll('"', "&quot;"),
   copy = structuredClone;
 export function statusText(v) {
+  $("#save").hidden = !state.dirty;
   $("#status").textContent = v;
   $("#status").dataset.tone = /unsaved|failed/i.test(v) ? "dirty" : "clean";
 }

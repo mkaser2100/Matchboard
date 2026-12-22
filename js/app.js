@@ -47,9 +47,58 @@ export function theme(v) {
 }
 theme(localStorage.theme === "light");
 $("#theme").onclick = () => theme(!document.body.classList.contains("light"));
-let planGame, historyView;
-function clearHistory(){historyView=null;resetPlayingTime();}
-function openHistoryGame(i){clearHistory();planGame=null;openGame(i); }
+let planGame, teamView, lastTeam, lastGame;
+function clearView(resetFilters = false) {
+  teamView = null;
+  if (resetFilters) resetPlayingTime();
+}
+function selectTeamView(tab) {
+  teamView = tab;
+  draw();
+  window.scrollTo(0,0);
+}
+function openHistoryGame(i) {
+  const game = state.team.games[i];
+  if (!game) return;
+  clearView();
+  if (game === state.game) draw(); // Resume the same shift and view.
+  else {
+    planGame = null;
+    openGame(i);
+  }
+  window.scrollTo(0,0);
+}
+function teamNavigation(tab) {
+  return `<div class="team-title">${menu(esc(state.team.name), [["teams","Switch teams"],["kit","Customize jerseys"]])}</div>
+    <div class="team-tabs" role="navigation" aria-label="Team navigation">
+      ${[["games","Games"],["playingTime","Playing time"],["rosterView","Roster"]].map(([action,label]) =>
+        `<button type="button" data-action="${action}" aria-pressed="${tab===action}"${tab===action?' aria-current="page"':''}>${label}</button>`).join("")}
+    </div>`;
+}
+function renderRoster() {
+  const team = state.team, game = state.game;
+  const key = name => String(name).trim().toLowerCase();
+  const included = new Set((game?.names || []).map(key));
+  const gameInfo = game ? `<small>${esc(game.date)} · ${game.n}v${game.n}${game.opp?' · vs '+esc(game.opp):''}</small>` : "";
+  const savedRole = name => {
+    if (!game) return "";
+    const id=game.n+":"+name;
+    const profile=game.profiles?.[id] ?? team.profiles?.[id];
+    const dev=game.trials?.[id];
+    const parts=[];
+    if (profile?.main) parts.push("Primary #"+profile.main);
+    if (profile?.alt || profile?.alt2) parts.push("Secondary "+[profile.alt,profile.alt2].filter(Boolean).map(n=>"#"+n).join(", "));
+    if (dev) parts.push("Development #"+dev);
+    if (profile?.gk) parts.push("GK eligible");
+    return parts.length ? '<small class="roster-roles">'+esc(parts.join(" · "))+'</small>' : "";
+  };
+  main.innerHTML = `<section class="team-roster-page"><div class="team-section-heading"><div><h2>Roster</h2><small>${team.roster.length} players</small></div>
+      <button class="primary" data-action="roster">Edit roster</button></div>
+      ${game ? `<div class="roster-context"><div><strong>Current game</strong>${gameInfo}</div><div class="roster-actions"><button data-action="resumeGame">Back to game</button><button data-action="rotate">Edit player roles</button></div></div>` : ''}
+      <div class="roster-list">${team.roster.map((name,i)=>`<div class="roster-row"><div><strong>${esc(name)}</strong>${savedRole(name)}</div>${game ? (included.has(key(name))?'<small class="roster-included">In game</small>':`<button data-action="addToGame" data-index="${i}">+ Add to game</button>`):''}</div>`).join("")}</div>
+      ${!game?'<p class="roster-note">Open a game to set preferred positions and development priorities in Build sub plan.</p>':''}
+      </section>`;
+}
 function menu(title, items) {
   return `<details class="menu"><summary>${title}</summary><div>${items.map(([action,text]) =>
     `<button data-action="${action}">${text}</button>`).join("")}</div></details>`;
@@ -62,18 +111,24 @@ function timeline(game) {
   }).join("");
 }
 export function draw() {
+  if (lastTeam !== state.team || lastGame !== state.game) {
+    clearView(true);
+    lastTeam = state.team;
+    lastGame = state.game;
+  }
   if (planGame !== state.game) planGame = null;
-  if(historyView && (historyView.team!==state.team || historyView.game!==state.game)) clearHistory();
-  $("#crumbs").innerHTML = `<button data-action="teams">Teams</button> ›
-    ${menu(esc(state.team.name), [["teams","Switch teams"],["roster","Manage roster"],["kit","Customize jerseys"]])}
-    › <button data-action="games">Games</button><button data-action="playingTime" aria-pressed="${!!historyView}">Playing time</button>`;
+  $("#crumbs").innerHTML = teamNavigation(teamView || "games");
   main.innerHTML = "";
-  if(historyView){
+  if (teamView === "rosterView") {
+    renderRoster();
+    return;
+  }
+  if (teamView === "playingTime") {
     renderPlayingTime({
       openGame:openHistoryGame,
       newGame:()=>newGame(),
       applyTargets:(game,rows)=>{
-        clearHistory();
+        clearView(true);
         planGame=null;
         setRecommendedTargets(game,rows);
         state.shiftIndex=0;
@@ -84,10 +139,10 @@ export function draw() {
     });
     return;
   }
-  if (!state.game) {
+  if (!state.game || teamView === "games") {
     main.innerHTML +=
-      "<section class=hero><h2>Game plans</h2>" +
-      (state.team.games.length ? '<button class="primary" data-action="newGame">+ New game</button>' : "") +
+      '<section class="team-games"><div class="team-section-heading"><h2>Games</h2><button class="primary" data-action="newGame">+ New game</button></div>' +
+      (state.game ? '<div class="resume-game"><div><strong>Current game</strong><small>'+esc(state.game.date)+(state.game.opp?" · vs "+esc(state.game.opp):"")+' · '+state.game.n+'v'+state.game.n+'</small></div><button data-action="resumeGame">Resume game</button></div>' : "") +
       (state.team.games.length
         ? state.team.games
             .map((x, i) => [x, i])
@@ -132,7 +187,7 @@ export function draw() {
             })
             .join("") +
           '<small class="game-list-note">Same game date: most recently edited first. Plans without timestamps keep their original order.</small>'
-        : '<p>Your roster is ready. Set a date and shift length to get started.</p><button class=primary data-action="newGame">Plan first game</button>') +
+        : '<p>Your roster is ready. Create a new game to get started.</p>') +
       "</section>";
     return;
   }
@@ -248,11 +303,12 @@ export function sample() {
   state.game.trials = { "9:Nora": 10 };
   for (let s of state.game.shifts)
     [8, 3, 5, 7].forEach((i, j) => (s.slots[i].subs = [9 + j]));
+  clearView(true);
   home();
   state.team = state.teams.at(-1);
   openGame(0);
 }
-Object.assign(screens, { draw, home:()=>{clearHistory();home();} });
+Object.assign(screens, { draw, home:()=>{clearView(true);planGame=null;lastTeam=lastGame=null;home();} });
 connect();
 
 const actions = {
@@ -260,22 +316,20 @@ const actions = {
   close: () => modal.close(),
   sample,
 
-  pick:(i)=>{clearHistory();pick(i);},
-  playingTime:()=>{historyView={team:state.team,game:state.game};draw();},
+  pick:(i)=>{clearView(true);planGame=null;pick(i);window.scrollTo(0,0);},
+  playingTime:()=>selectTeamView("playingTime"),
+  rosterView:()=>selectTeamView("rosterView"),
+  resumeGame:()=>{clearView(); draw(); window.scrollTo(0,0);},
   newTeam: () => roster(true),
   roster: () => roster(),
   removeGame,
   removeListedGame,
   teams: () => {
-    clearHistory();
-    home();
+    screens.home();
+    window.scrollTo(0,0);
   },
   kit,
-  games: () => {
-    clearHistory();
-    state.game = null;
-    draw();
-  },
+  games: () => selectTeamView("games"),
   newGame: () => newGame(),
   openGame:openHistoryGame,
   details,
@@ -285,9 +339,9 @@ const actions = {
     draw();
   },
   resetFormation,
-  lineup: () => { clearHistory(); planGame = null; draw(); },
-  rotate: () => { if(planGame) actions.lineup(); setup(); },
-  matrix: () => { planGame = state.game; draw(); },
+  lineup: () => { clearView(); planGame = null; draw(); },
+  rotate: () => { if (!state.game) return; if(planGame || teamView) actions.lineup(); setup(); },
+  matrix: () => { clearView(); planGame = state.game; draw(); },
   carry,
   print: () => window.print(),
 };
