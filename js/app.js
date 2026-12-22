@@ -1,3 +1,4 @@
+import { setup, matrix } from "./subPlan.js";
 import { positionNumber, roleFor } from "./shared.js";
 import {
   screens,
@@ -26,10 +27,10 @@ import {
   formation,
   carry,
   bind,
-} from "./lineup.js";
-import { newGame, details, removeGame, openGame } from "./games.js";
+} from "./lineup.js?v=smart1";
+import { newGame, details, removeGame, openGame } from "./games.js?v=smart1";
 import { kit, shirt } from "./jerseys.js";
-import { minutes, rotate, plan } from "./substitutions.js";
+import { minutes, plan } from "./substitutions.js?v=smart1";
 export function theme(v) {
   document.body.classList.toggle("light", v);
   $("#theme").textContent = v ? "☾ Dark" : "☀ Light";
@@ -127,7 +128,7 @@ export function draw() {
           "</small></button>",
       )
       .join("") +
-    '</div><p id=hint>Drag to position · Tap to swap or assign backups</p><div class=row><button data-action="rotate">Balance shifts</button><button data-action="carry">Copy to later shifts</button><button data-action="print">Print</button></div></div><aside><section><h3>Bench · ' +
+    '</div><p id=hint>Drag to position · Tap to swap or assign backups</p><div class=row><button class=primary data-action="rotate">Build sub plan</button><button data-action="matrix">Sub plan & locks</button><button data-action="carry">Copy to later shifts</button><button data-action="print">Print</button></div></div><aside><section><h3>Bench · ' +
     (state.game.names.length - state.game.n) +
     "</h3>" +
     state.game.names
@@ -163,7 +164,7 @@ export function sample() {
   state.dirty = true;
   statusText("Unsaved");
   let n =
-    "Sofia Grace Maya Ivy Nora Lucy Lily Ella Ava Mia Ruby Kate Zoey".split(
+    "Sofia Grace Maya Ivy Nora Lucy Lily Ella Ava Mia Ruby Kate Zoey Quinn".split(
       " ",
     );
   state.team = {
@@ -180,6 +181,16 @@ export function sample() {
   state.teams.push(state.team);
   state.game = build("2027-01-16", "Lakota", 9, 60, 7.5, n);
   state.team.games = [state.game];
+  const roles = [1, 4, 5, 2, 6, 3, 10, 8, 9, 9, 2, 6, 10, 4];
+  const second = [4, 6, 0, 8, 4, 0, 9, 6, 10, 3, 4, 8, 8, 6];
+  state.team.profiles = Object.fromEntries(
+    n.map((name, i) => [
+      "9:" + name,
+      { main: roles[i], alt: second[i], gk: i === 0 || i === 1 },
+    ]),
+  );
+  state.game.settings = { firstGK: 0, secondGK: 1 };
+  state.game.trials = { "9:Nora": 10 };
   for (let s of state.game.shifts)
     [8, 3, 5, 7].forEach((i, j) => (s.slots[i].subs = [9 + j]));
   home();
@@ -215,7 +226,8 @@ const actions = {
     draw();
   },
   resetFormation,
-  rotate,
+  rotate: setup,
+  matrix: () => matrix(),
   carry,
   print: () => window.print(),
 };

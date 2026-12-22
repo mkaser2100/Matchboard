@@ -69,6 +69,18 @@ export function edit(i) {
     "Apply changes",
     (d) => {
       const next = Number(d.number);
+      if (
+        (next !== positionNumber(i) &&
+          state.game.shifts.some((s) => s.locked || s.locks?.length)) ||
+        (+d.id !== p.id &&
+          (current().locked ||
+            [p.id, +d.id].some((id) => current().locks?.includes(id))))
+      ) {
+        alert(
+          "Unlock affected assignments in Sub plan & locks before editing.",
+        );
+        return false;
+      }
       if (next !== positionNumber(i)) {
         const oldNumber = positionNumber(i);
         for (const shift of state.game.shifts) {
@@ -110,6 +122,11 @@ export function edit(i) {
 }
 export function formation(f, reset = false) {
   const s = current();
+  if (s.locked || s.locks?.length) {
+    alert("Unlock the shift in Sub plan & locks before changing formation.");
+    screens.draw();
+    return;
+  }
   if (f === "Custom") {
     s.baseFormation ??= s.f;
     s.f = f;
@@ -144,8 +161,11 @@ export function resetFormation() {
     formation(f, true);
 }
 export function carry() {
-  if (confirm("Replace all later shifts with this lineup?")) {
+  if (
+    confirm("Copy to later shifts? Shifts containing locks will be skipped.")
+  ) {
     for (let s of state.game.shifts.slice(state.shiftIndex + 1)) {
+      if (s.locked || s.locks?.length) continue;
       s.slots = copy(current().slots);
       s.f = current().f;
       s.baseFormation = current().baseFormation;
@@ -161,6 +181,10 @@ export function bind(el) {
   };
   el.onpointerdown = (e) => {
     if (!e.isPrimary) return;
+    if (current().locked || current().locks?.includes(p.id)) {
+      alert("This assignment is locked. Unlock it in Sub plan & locks.");
+      return;
+    }
     el.setPointerCapture(e.pointerId);
     let rect = $("#pitch").getBoundingClientRect(),
       moved = false,

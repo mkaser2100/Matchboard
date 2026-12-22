@@ -37,6 +37,13 @@ export function newGame(template) {
       state.game = template
         ? { ...copy(template), date: d.date, opp: d.opp }
         : build(d.date, d.opp.trim(), +d.n, +d.total, +d.step, names);
+      if (template) {
+        delete state.game.trials;
+        for (const s of state.game.shifts) {
+          delete s.locked;
+          delete s.locks;
+        }
+      }
       state.team.games.unshift(state.game);
       state.shiftIndex = 0;
       change();
