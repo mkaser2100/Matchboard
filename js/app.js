@@ -121,7 +121,7 @@ export function draw() {
   const g = state.game;
   main.innerHTML = `<div class="row heading"><div><h2>${g.opp ? "vs "+esc(g.opp) : "Game plan"}</h2>
     <small>${esc(g.date)} · ${g.n}v${g.n} · ${g.total} min · ${g.names.length} available</small></div>
-    ${menu("Game options",[["details","Edit game details"],["duplicate","Duplicate game"],["print","Print"],["removeGame","Delete game"]])}</div>
+    ${menu("Game options",[["details","Edit game details"],["kit","Customize jerseys"],["duplicate","Duplicate game"],["print","Print"],["removeGame","Delete game"]])}</div>
     <div class="row views"><button aria-pressed="${!planGame}" data-action="lineup">Lineup</button>
     <button aria-pressed="${!!planGame}" data-action="matrix">Sub plan</button>
     <button data-action="rotate">Build sub plan</button></div>`;
