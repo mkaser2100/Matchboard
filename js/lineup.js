@@ -1,4 +1,4 @@
-import { positionNumber } from "./shared.js";
+import { positionNumber, roleLabel, roleFor } from "./shared.js";
 import {
   screens,
   popup,
@@ -48,10 +48,12 @@ export function edit(i) {
       .map((_, j) => j)
       .filter((j) => !a.some((q) => q.id === j));
   popup(
-    "Position " + positionNumber(i),
+    roleLabel(i),
     '<label>Position number<input name="number" type="number" inputmode="numeric" required min="1" max="99" step="1" value="' +
       positionNumber(i) +
-      '"></label><small>Applies to all shifts in this game. Choosing a number already in use swaps the two numbers.</small>' +
+      '"></label><label>Position name<input name="role" maxlength="32" value="' +
+      esc(roleFor(positionNumber(i))) +
+      '"></label><small>Names follow the number. Applies to all shifts in this game. Choosing a number already in use swaps the two numbers.</small>' +
       "<label>On field · select to swap<select name=id>" +
       state.game.names
         .map(
@@ -90,6 +92,10 @@ export function edit(i) {
         numbers[i] = next;
         state.game.positionNumbers = numbers;
       }
+      if (d.role.trim() && d.role.trim() !== roleFor(next)) {
+        state.game.positionNames ??= {};
+        state.game.positionNames[next] = d.role.trim();
+      }
       let old = p.id,
         id = +d.id,
         other = a.find((q) => q.id === id);
@@ -100,6 +106,16 @@ export function edit(i) {
       change();
     },
   );
+  const number = $("dialog [name=number]"),
+    role = $("dialog [name=role]");
+  number.oninput = () => {
+    if (!number.validity.valid) return;
+    role.value = roleFor(Number(number.value));
+    $("dialog h2").textContent = "#" + number.value + " · " + role.value;
+  };
+  role.oninput = () => {
+    $("dialog h2").textContent = "#" + number.value + " · " + role.value;
+  };
 }
 export function formation(f) {
   let s = current();
