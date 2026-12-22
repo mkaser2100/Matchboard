@@ -88,7 +88,7 @@ export function edit(i) {
             [p.id, +d.id].some((id) => current().locks?.includes(id))))
       ) {
         alert(
-          "Unlock affected assignments in Sub plan & locks before editing.",
+          "Unlock affected assignments in Sub plan before editing.",
         );
         return false;
       }
@@ -134,7 +134,7 @@ export function edit(i) {
 export function formation(f, reset = false) {
   const s = current();
   if (s.locked || s.locks?.length) {
-    alert("Unlock the shift in Sub plan & locks before changing formation.");
+    alert("Unlock the shift in Sub plan before changing formation.");
     screens.draw();
     return;
   }
@@ -193,7 +193,7 @@ export function bind(el) {
   el.onpointerdown = (e) => {
     if (!e.isPrimary) return;
     if (current().locked || current().locks?.includes(p.id)) {
-      alert("This assignment is locked. Unlock it in Sub plan & locks.");
+      alert("This assignment is locked. Unlock it in Sub plan.");
       return;
     }
     el.setPointerCapture(e.pointerId);

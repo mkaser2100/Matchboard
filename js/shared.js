@@ -18,6 +18,7 @@ export const $ = (s) => document.querySelector(s),
   copy = structuredClone;
 export function statusText(v) {
   $("#status").textContent = v;
+  $("#status").dataset.tone = /unsaved|failed/i.test(v) ? "dirty" : "clean";
 }
 export function popup(title, html, ok, fn) {
   modal.innerHTML =

@@ -32,13 +32,15 @@ export function change(gameEdited = true) {
   state.dirty = true;
   screens.draw();
   $("#save").hidden = false;
-  statusText("Unsaved");
+  statusText("Unsaved changes");
 }
 function header() {
   $("#account").innerHTML =
     (state.username ? "@" + esc(state.username) + " " : "") +
     '<button id="load">Load saved teams</button> ' +
     (session ? '<button id="logout">Sign out</button>' : "");
+  $("#load").hidden = !!owner;
+  $("#load").textContent = session ? "Load saved teams" : "Sign in";
   $("#load").onclick = () => start("load");
   if (session)
     $("#logout").onclick = async () => {
@@ -175,7 +177,7 @@ async function run(fn) {
           ? "That user ID is already taken. Choose another."
           : e.message || "Unable to connect. Try again.";
     (modal.open ? $("#authError") : $("#feedback")).textContent = message;
-    statusText(state.dirty ? "Unsaved" : "");
+    statusText(intent === "save" && !modal.open ? "Save failed · retry" : state.dirty ? "Unsaved changes" : "");
   } finally {
     state.busy = false;
     lock(false);
@@ -305,7 +307,7 @@ async function persist() {
     );
   revision = data.revision;
   state.dirty = version !== snapshot;
-  statusText(state.dirty ? "Unsaved" : "✓ Saved");
+  statusText(state.dirty ? "Unsaved changes" : "Saved at " + new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}));
 }
 export async function connect() {
   screens.home();
@@ -323,6 +325,12 @@ export async function connect() {
     session = data.session;
     header();
     if (recovery && session) authForm("update");
+    else if (session && !location.hash.includes("error") && !modal.open && !state.team) {
+      const workspace = $("main");
+      workspace.inert = true;
+      statusText("Loading teams…");
+      try { await run(openAccount); } finally { workspace.inert = false; }
+    }
     else if (location.hash.includes("error"))
       $("#feedback").textContent =
         "This email link expired. Request another link.";

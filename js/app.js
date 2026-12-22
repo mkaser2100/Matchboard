@@ -46,16 +46,28 @@ export function theme(v) {
 }
 theme(localStorage.theme === "light");
 $("#theme").onclick = () => theme(!document.body.classList.contains("light"));
+let planGame;
+function menu(title, items) {
+  return `<details class="menu"><summary>${title}</summary><div>${items.map(([action,text]) =>
+    `<button data-action="${action}">${text}</button>`).join("")}</div></details>`;
+}
+function timeline(game) {
+  return ["First half","Second half"].map((label,half)=>{
+    const shifts = game.shifts.map((x,i)=> Number(x.start >= game.total/2) === half ?
+      `<button class="${i===state.shiftIndex?'on':''}" aria-pressed="${i===state.shiftIndex}" data-action="shift" data-index="${i}">${x.start}–${x.end}′</button>` : "").join("");
+    return shifts ? `<div><small>${label}</small>${shifts}</div>` : "";
+  }).join("");
+}
 export function draw() {
-  main.innerHTML =
-    '<div class=row><button data-action="teams">‹ Teams</button><b style="margin-right:auto">' +
-    esc(state.team.name) +
-    '</b><button data-action="roster">Roster · ' +
-    state.team.roster.length +
-    '</button><button data-action="kit">Team look</button><button data-action="games">Games</button><button class=primary data-action="newGame">+ Game</button></div>';
+  if (planGame !== state.game) planGame = null;
+  $("#crumbs").innerHTML = `<button data-action="teams">Teams</button> ›
+    ${menu(esc(state.team.name), [["teams","Switch teams"],["roster","Manage roster"],["kit","Customize jerseys"]])}
+    › <button data-action="games">Games</button>`;
+  main.innerHTML = "";
   if (!state.game) {
     main.innerHTML +=
       "<section class=hero><h2>Game plans</h2>" +
+      (state.team.games.length ? '<button class="primary" data-action="newGame">+ New game</button>' : "") +
       (state.team.games.length
         ? state.team.games
             .map((x, i) => [x, i])
@@ -106,35 +118,26 @@ export function draw() {
   }
   let s = current(),
     a = s.slots;
-  main.innerHTML +=
-    '<div style="margin-top:20px" class=row><h2 style="margin:0 auto 0 0">' +
-    (state.game.opp ? "vs " + esc(state.game.opp) : "Game plan") +
-    "</h2><small>" +
-    state.game.date +
-    " · " +
-    state.game.n +
-    "v" +
-    state.game.n +
-    " · " +
-    state.game.total +
-    " min</small><select aria-label=Formation data-formation>" +
-    options([...systems[state.game.n], "Custom"], s.f) +
-    '</select><button data-action="resetFormation">Reset formation</button><button data-action="details">Edit</button><button data-action="duplicate">Duplicate</button></div><nav>' +
-    state.game.shifts
-      .map(
-        (x, i) =>
-          '<button class="' +
-          (i === state.shiftIndex ? "on" : "") +
-          '" data-action="shift" data-index="' +
-          i +
-          '">' +
-          x.start +
-          "–" +
-          x.end +
-          "′</button>",
-      )
-      .join("") +
-    '</nav><div class=layout><div><div id=pitch><svg class=lines viewBox="0 0 600 600" preserveAspectRatio="none" fill="none" stroke="#a2f9db52" stroke-width="1.6"><rect x="1" y="1" width="598" height="598"/><path d="M1 300H599M153 1V101H447V1M153 599V499H447V599M226 1V36H374V1M226 599V564H374V599"/><circle cx="300" cy="300" r="66"/><circle cx="300" cy="300" r="3" fill="#ffffff88"/></svg>' +
+  const g = state.game;
+  main.innerHTML = `<div class="row heading"><div><h2>${g.opp ? "vs "+esc(g.opp) : "Game plan"}</h2>
+    <small>${esc(g.date)} · ${g.n}v${g.n} · ${g.total} min · ${g.names.length} available</small></div>
+    ${menu("Game options",[["details","Edit game details"],["duplicate","Duplicate game"],["print","Print"],["removeGame","Delete game"]])}</div>
+    <div class="row views"><button aria-pressed="${!planGame}" data-action="lineup">Lineup</button>
+    <button aria-pressed="${!!planGame}" data-action="matrix">Sub plan</button>
+    <button data-action="rotate">Build sub plan</button></div>`;
+  if (planGame) {
+    if (!modal.open) modal.replaceChildren();
+    const grid = document.createElement("section");
+    grid.className = "planner inline-plan";
+    main.append(grid);
+    matrix(null, undefined, grid);
+    return;
+  }
+  main.innerHTML += `<nav aria-label="Shifts">${timeline(g)}</nav>
+    <div class=layout><div><div class="row fieldbar"><b>On the field · ${g.n}</b>
+    <label>Formation <select aria-label="Formation" data-formation>${options([...systems[g.n],"Custom"],s.f)}</select></label>
+    ${menu("Shift actions",[["resetFormation","Reset formation"],["carry","Copy to later shifts"]])}</div>` +
+    '<div id=pitch><svg class=lines viewBox="0 0 600 600" preserveAspectRatio="none" fill="none" stroke="#a2f9db52" stroke-width="1.6"><rect x="1" y="1" width="598" height="598"/><path d="M1 300H599M153 1V101H447V1M153 599V499H447V599M226 1V36H374V1M226 599V564H374V599"/><circle cx="300" cy="300" r="66"/><circle cx="300" cy="300" r="3" fill="#ffffff88"/></svg>' +
     a
       .map(
         (p, i) =>
@@ -160,7 +163,7 @@ export function draw() {
           "</small></button>",
       )
       .join("") +
-    '</div><p id=hint>Drag to position · Tap to swap or assign backups</p><div class=row><button class=primary data-action="rotate">Build sub plan</button><button data-action="matrix">Sub plan & locks</button><button data-action="carry">Copy to later shifts</button><button data-action="print">Print</button></div></div><aside><section><h3>Bench · ' +
+    '</div><p id=hint>Drag to position · Tap to swap or assign backups</p></div><aside><section><button class="editRoster" data-action="roster">Edit roster</button><h3>Bench · ' +
     (state.game.names.length - state.game.n) +
     "</h3>" +
     state.game.names
@@ -259,15 +262,26 @@ const actions = {
     draw();
   },
   resetFormation,
-  rotate: setup,
-  matrix: () => matrix(),
+  lineup: () => { planGame = null; draw(); },
+  rotate: () => { if(planGame) actions.lineup(); setup(); },
+  matrix: () => { planGame = state.game; draw(); },
   carry,
   print: () => window.print(),
 };
 document.addEventListener("click", (event) => {
+  document.querySelectorAll(".menu[open]").forEach(el => {
+    if (!el.contains(event.target) || event.target.closest("button")) el.open = false;
+  });
   const button = event.target.closest("button[data-action]");
   if (button) actions[button.dataset.action](Number(button.dataset.index));
 });
 document.addEventListener("change", (event) => {
   if (event.target.matches("[data-formation]")) formation(event.target.value);
+});
+
+document.addEventListener("keydown", e => {
+  if(e.key === "Escape") document.querySelectorAll(".menu[open]").forEach(el => {
+    el.open = false;
+    el.querySelector("summary").focus();
+  });
 });

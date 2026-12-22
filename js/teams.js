@@ -2,6 +2,7 @@ import { screens, popup, state, $, main, esc } from "./shared.js";
 import { change } from "./supabase.js";
 export function home() {
   state.game = state.team = null;
+  $("#crumbs").replaceChildren();
   $("#save").hidden = !state.teams.length;
   main.innerHTML =
     "<section class=hero><h2>Which team?</h2>" +

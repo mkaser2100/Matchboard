@@ -134,7 +134,7 @@ export function review(m, rows) {
   }
   return { errors, notes, totals, hard };
 }
-export function matrix(proposed = null, m = model()) {
+export function matrix(proposed = null, m = model(), container = null) {
   const rows = proposed || m.shifts.map((s) => s.ids);
   const { errors, notes, totals, hard } = review(m, rows);
   const conflicts = new Map();
@@ -146,7 +146,8 @@ export function matrix(proposed = null, m = model()) {
   const limit = restLimit(m.settings);
   const S = m.shifts;
   const label = (s, i) => s.locked || s.locks.includes(i);
-  panel(
+  const render = container ? (_, html) => { container.innerHTML = html; } : panel;
+  render(
     proposed ? "Review proposed plan" : "Sub plan",
     "<div class=row><button id=preferences>Profiles & rules</button>" +
       (proposed
@@ -234,16 +235,17 @@ export function matrix(proposed = null, m = model()) {
         ? "<p>Apply replaces the displayed shifts. Close to discard this preview. Profile settings are retained.</p>"
         : ""),
   );
-  $("#preferences").onclick = setup;
+  $("#preferences").onclick = container ? () => $('[data-action="rotate"]').click() : setup;
   if (proposed)
     $("#applyPlan").onclick = () => {
       apply(rows);
       modal.close();
     };
   function rerender() {
+    if (container) { if (modal.open) modal.close(); return; }
     matrix(proposed, m);
   }
-  modal.querySelectorAll("[data-time]").forEach(
+  (container || modal).querySelectorAll("[data-time]").forEach(
     (b) =>
       (b.onclick = () => {
         const t = +b.dataset.time;
@@ -257,7 +259,7 @@ export function matrix(proposed = null, m = model()) {
         rerender();
       }),
   );
-  modal.querySelectorAll("[data-cell]").forEach(
+  (container || modal).querySelectorAll("[data-cell]").forEach(
     (b) =>
       (b.onclick = () => {
         const [i, t] = b.dataset.cell.split(",").map(Number),
