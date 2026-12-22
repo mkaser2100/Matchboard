@@ -500,3 +500,80 @@ body.light .game-delete {
   color: #781b32;
   border-color: #e6697b;
 }
+
+/* Coaching workspace */
+body {--accent:var(--mint)}
+body.light {--accent:#006952}
+header {border-bottom:1px solid var(--edge);padding-bottom:14px}
+header b.logo {margin-right:14px}
+#crumbs, .views, .fieldbar, header {font-size:14px}
+#crumbs {display:flex;align-items:center;gap:8px;color:var(--muted);margin-right:auto;max-width:100%}
+#crumbs button,#crumbs summary,.editRoster,.views button {background:transparent;border:0}
+#crumbs summary {color:var(--ink);font-weight:650;overflow-wrap:anywhere}
+.menu {position:relative}
+.menu summary {cursor:pointer;list-style:none;border:1px solid var(--edge);background:var(--panel);padding:12px;border-radius:10px;min-height:44px}
+.menu summary::-webkit-details-marker {display:none}
+.menu summary:after {content:' ▾';color:var(--muted)}
+.menu>div {position:absolute;right:0;top:calc(100% + 5px);padding:7px;background:var(--panel);border:1px solid var(--edge);border-radius:13px;box-shadow:0 12px 35px #0004;width:204px;z-index:15}
+#crumbs .menu>div {left:0;right:auto}
+.menu button {display:block;width:100%;text-align:left;border:0;min-height:44px;color:var(--ink)}
+.menu button[hidden] {display:none}
+.menu button:hover,#crumbs button:hover,.menu summary:hover {background:var(--edge)}
+.menu [data-action=removeGame] {color:#ee6060}
+#status {margin-left:auto}
+#status[data-tone=dirty] {color:#efb656}
+.light #status[data-tone=dirty] {color:#854900}
+.heading {justify-content:space-between;overflow-wrap:anywhere}
+.heading h2 {margin:0 0 5px}
+.views {border-bottom:1px solid var(--edge);margin-top:17px}
+.views button {color:var(--muted);border-radius:0;min-height:46px;font-weight:650}
+.views button[aria-pressed=true] {color:var(--accent);box-shadow:inset 0 -3px var(--accent)}
+.views button:last-child {margin:0 0 6px auto;border:1px solid var(--accent);color:var(--accent);border-radius:9px}
+nav>div {flex:none;white-space:nowrap}
+nav>div+div {border-left:1px solid var(--edge);padding-left:14px}
+nav small {display:block;text-transform:uppercase;font-size:11px;letter-spacing:1px;margin-bottom:6px;font-weight:700}
+nav button {font-size:14px;margin-right:6px;min-height:44px}
+.fieldbar {background:var(--panel);border:1px solid var(--edge);border-radius:16px 16px 0 0;padding:10px}
+.fieldbar b {margin-right:auto}
+.fieldbar label {margin:0;display:flex;align-items:center;gap:6px}
+.fieldbar select {width:auto;margin:0}
+.fieldbar+#pitch {border-radius:0 0 16px 16px}
+.editRoster {float:right;color:var(--accent);font-size:14px;margin:-9px 0 0;padding:10px 0}
+.inline-plan {margin-top:16px}
+@media(max-width:900px){
+ #crumbs:not(:empty){order:5;width:100%}
+ header b.logo {font-size:17px;margin:0}
+ header {gap:5px}
+ header #status {order:4;width:100%;text-align:right}
+ header #save {margin-left:auto}
+ .fieldbar b {width:100%}
+ .views,.fieldbar {gap:4px;font-size:13px}
+ .views button,.fieldbar summary,.fieldbar select {padding:8px}
+ #crumbs .menu>div {left:-45px}
+}
+@media print {
+ .views,.menu,.fieldbar,.editRoster,.inline-plan #preferences {display:none}
+ .inline-plan .scroll {max-height:none;overflow:visible}
+ .inline-plan table {font-size:10px}
+}
+#pitch {width:100%}
+@media(max-width:560px){
+ .heading>div {flex:1;min-width:0}
+ .fieldbar {justify-content:space-between}
+ .player .role {max-width:20vw}
+}
+@media(max-width:380px){
+ header b.logo {width:100%}
+ header #save {margin-left:0}
+}
+@media print {
+ .heading {display:block}
+ .inline-plan button[data-cell],.inline-plan button[data-time] {
+   display:block;min-width:0;width:100%;padding:2px;font-size:10px;
+   min-height:0;color:black;print-color-adjust:exact
+ }
+ .inline-plan .scroll {border:0}
+ .inline-plan th {position:static;background:white;color:black}
+ .inline-plan {background:white;color:black;padding:0;break-inside:auto}
+ .inline-plan tr {break-inside:avoid}
+}
