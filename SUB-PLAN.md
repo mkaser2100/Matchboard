@@ -1,6 +1,6 @@
 # Matchboard · Smart substitution plans
 
-Upload the contents of the ZIP to the existing repository root. Merge the folders and keep the other files. The vendor folder contains the local HiGHS solver, its WebAssembly binary and its license. No build or database migration is required.
+Upload the contents of the ZIP to the existing repository root. Merge the folders and keep the other files. Keep the existing smart planner vendor folder unchanged. No build or database migration is required.
 
 ## First game
 
@@ -20,7 +20,7 @@ Blue marks a secondary role, purple a development shift, green a primary role, g
 
 - #2 and #3 are interchangeable, as are #4 and #5. Pairing applies to approved outfield roles. A development request uses its exact number.
 - The default combined limit is two secondary and development shifts. The 70% primary goal uses outfield minutes. Keeper minutes count toward total playing time.
-- Halves requires a shift boundary at halftime. Choose the two keepers explicitly for a handoff. Auto can retain one keeper. Flexible allows changes at any shift.
+- Halves requires a shift boundary at halftime. Each half defaults to one goalkeeper. To split either half, select the starting keeper, a different second goalie and the shift when they switch. Times are elapsed game minutes. Both players need GK approval. Auto can retain one keeper. Flexible allows changes at any shift.
 - Bench and playing streaks, substitution count, primary percentage, target minutes, continuity and backup assignments are preferences. A 14-player 9v9 team needs five changes to bring everyone off the bench at once.
 - Locks, eligible roles, keeper selections, development shifts and the secondary limit are mandatory for generated plans. If no legal plan is found, check the messages and adjust coverage. A time limit can end the search before the best solution is proven.
 - Profiles are matched by exact player name and game size. Recheck them after renaming a player, changing position numbers or changing formats. Existing games retain their own saved profiles. Duplication clears development requests and locks.
