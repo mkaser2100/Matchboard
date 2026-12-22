@@ -27,3 +27,5 @@ body.light .mb-sub-timeline{--off:#a62d32;--on:#08765b;--move:#795800}
 .mb-sub-person{display:grid;gap:3px;padding:8px 0;border-bottom:1px solid var(--edge);overflow-wrap:anywhere}.mb-sub-person:last-child{border-bottom:0}.mb-sub-person small{font-size:12px}
 @media(max-width:600px){.mb-sub-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:12px}.mb-move{grid-column:1/-1}.mb-shift summary{gap:8px;padding:10px}.mb-shift summary small{margin-left:0}.mb-shift summary::after{margin-left:auto}}
 @media print{.mb-sub-timeline{break-inside:auto;color:#111;background:white;--muted:#444;--edge:#bbb;--bg:white;--off:#a62d32;--on:#08765b;--move:#795800}.mb-shift{break-inside:avoid}.mb-shift:not([open])>.mb-sub-grid{display:grid!important;content-visibility:visible!important}.mb-shift summary::after{display:none}.mb-minute-colors progress{print-color-adjust:exact}}
+
+.menu button.mb-new-game { color: var(--accent, #20a88b); font-weight: 700; }
