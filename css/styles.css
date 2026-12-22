@@ -462,3 +462,41 @@ body.light .game-delete {
   display: block;
   margin-top: 14px;
 }
+
+/* Mandatory rotation rules and conflicting cells. */
+.planner .playing-rules {
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  padding: 12px;
+  margin: 12px 0;
+}
+.planner .playing-rules h3 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+.planner .playing-rules .inline {
+  display: flex;
+  align-items: center;
+  margin: 8px 0;
+  gap: 8px;
+}
+.planner .playing-rules .inline input {
+  flex: 0 0 auto;
+}
+.planner .playing-rules .prefs {
+  margin: 6px 0;
+}
+.planner #rotationWarning:empty {
+  display: none;
+}
+.planner #rotationWarning {
+  color: var(--ink);
+}
+.planner #problem {
+  white-space: pre-line;
+}
+.planner td button.rule-conflict {
+  background: #ffc9c9;
+  color: #781b32;
+  border-color: #e6697b;
+}
