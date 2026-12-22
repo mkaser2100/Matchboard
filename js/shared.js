@@ -65,3 +65,8 @@ export function roleLabel(i, shift = current()) {
   const n = positionNumber(i, shift);
   return "#" + n + " · " + esc(roleFor(n, shift));
 }
+
+export function clock(minutes) {
+  const seconds = Math.round(Math.abs(minutes) * 60);
+  return (minutes < 0 ? "−" : "") + Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+}

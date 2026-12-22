@@ -1,4 +1,4 @@
-import { screens, copy, popup, options, state, modal, esc, $, statusText } from "./shared.js";
+import { clock, screens, copy, popup, options, state, modal, esc, $, statusText } from "./shared.js";
 import { change, deleteSavedGame } from "./supabase.js";
 import { build } from "./lineup.js";
 export function newGame(template) {
@@ -13,7 +13,7 @@ export function newGame(template) {
         ? ""
         : "<label>Players per side<select name=n>" +
           options([5, 7, 9, 11], 9) +
-          "</select></label><label>Number of halves<select name=halves>" + options([1, 2], 2) + "</select></label><div class=row><label>Game minutes<input type=number name=total required min=1 max=180 value=60></label><label>Shift minutes<input type=number name=step required min=1 max=180 step=.5 value=7.5></label></div><p>Exclude halftime. A shorter final shift is added at the end of each half if needed.</p><details><summary>Available players</summary>" +
+          "</select></label><label>Number of halves<select name=halves>" + options([1, 2], 2) + "</select></label><div class=row><label>Game minutes<input type=number name=total required min=1 max=180 value=60></label><label id=shiftCountLabel>Shifts per half<input type=number name=shiftCount required min=1 max=12 step=1 value=4></label></div><p><span id=shiftPreview></span> Exclude halftime.</p><details><summary>Available players</summary>" +
           state.team.roster
             .map(
               (x, i) =>
@@ -28,15 +28,15 @@ export function newGame(template) {
     "Create lineup",
     (d) => {
       let names = state.team.roster.filter((x, i) => d["p" + i]);
-      if (!template && (names.length < +d.n || +d.step > +d.total)) {
+      if (!template && (names.length < +d.n || !Number.isInteger(+d.shiftCount) || +d.shiftCount < 1 || +d.shiftCount > 12 || +d.total * 60 / +d.halves < +d.shiftCount)) {
         alert(
-          "Select enough players for the format and a shift no longer than the game.",
+          "Select enough players and a valid shift count (1–12).",
         );
         return false;
       }
       state.game = template
         ? { ...copy(template), date: d.date, opp: d.opp }
-        : build(d.date, d.opp.trim(), +d.n, +d.total, +d.step, names, +d.halves);
+        : build(d.date, d.opp.trim(), +d.n, +d.total, +d.total / +d.halves / +d.shiftCount, names, +d.halves, +d.shiftCount);
       if (!template)
         state.game.settings = {
           ...state.team.rotationPreferences?.[state.game.n],
@@ -54,6 +54,17 @@ export function newGame(template) {
       change();
     },
   );
+  if (!template) {
+    const form = modal.querySelector("form");
+    const update = () => {
+      const h = +form.elements.halves.value, n = +form.elements.shiftCount.value, total = +form.elements.total.value;
+      form.querySelector("#shiftCountLabel").firstChild.textContent = h === 1 ? "Shifts per game" : "Shifts per half";
+      form.querySelector("#shiftPreview").textContent = total > 0 && n > 0 && Number.isInteger(n) ? `${clock(total/h/n)} per shift (approx. to nearest second) · ${h*n} total shifts.` : "Enter a valid duration and shift count.";
+    };
+    form.addEventListener("input", update);
+    form.addEventListener("change", update);
+    update();
+  }
 }
 export function details() {
   popup(

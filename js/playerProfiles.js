@@ -1,4 +1,4 @@
-import { state, positionNumber, roleFor, esc, modal, $ } from "./shared.js";
+import { clock, state, positionNumber, roleFor, esc, modal, $ } from "./shared.js";
 import { change } from "./supabase.js";
 import {
   kind,
@@ -137,8 +137,8 @@ export function profileForm(build) {
                 ">Shift " +
                 (S.indexOf(s) + 1) +
                 " · " +
-                s.start +
-                "′</option>",
+                clock(s.start) +
+                "</option>",
             )
             .join("") +
           "</select></label>"

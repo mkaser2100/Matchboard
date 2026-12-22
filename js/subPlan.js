@@ -1,4 +1,4 @@
-import { state, modal, $, esc, roleFor } from "./shared.js";
+import { clock, state, modal, $, esc, roleFor } from "./shared.js";
 import { model, panel, profileForm } from "./playerProfiles.js";
 import {
   kind,
@@ -339,8 +339,8 @@ export function matrix(proposed = null, m = model(), container = null) {
           t +
           '">' +
           (s.locked ? "🔒 " : "") +
-          s.start +
-          "′</button></th>",
+          clock(s.start) +
+          "</button></th>",
       ).join("") +
       '<th class="minute-col">Target</th><th class="minute-col">Plan</th><th class="minute-col">Δ min</th></tr></thead><tbody>' +
       m.players
@@ -487,7 +487,7 @@ export function matrix(proposed = null, m = model(), container = null) {
                   : [],
               );
         panel(
-          esc(p.name) + " · " + s.start + "′",
+          esc(p.name) + " · " + clock(s.start),
           "<p>" +
             (old < 0
               ? "Bench"

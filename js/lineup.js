@@ -12,13 +12,17 @@ import {
 import { change } from "./supabase.js";
 import { systems, positions } from "./formations.js";
 export { systems };
-export function build(date, opp, n, total, step, names, halves = 2) {
+export function build(date, opp, n, total, step, names, halves = 2, shiftCount = null) {
   halves = Number(halves) === 1 ? 1 : 2;
   if (!Number.isFinite(total) || !Number.isFinite(step) || total <= 0 || step <= 0) throw Error("Invalid game duration or shift length");
   let f = systems[n][0],
     slots = positions(f).map((p, i) => ({ ...p, id: i, subs: [] }));
   let shifts = [];
-  for (let h = 0; h < halves; h++)
+  if (shiftCount !== null) {
+    if (!Number.isInteger(shiftCount) || shiftCount < 1 || shiftCount > 12) throw Error("Invalid shift count");
+    const count = halves * shiftCount;
+    for (let i = 0; i < count; i++) shifts.push({start: total * i / count, end: total * (i+1) / count, slots: copy(slots), f});
+  } else for (let h = 0; h < halves; h++)
   for (let start = h * total / halves; start < (h + 1) * total / halves; start += step)
     shifts.push({
       start,
@@ -34,6 +38,7 @@ export function build(date, opp, n, total, step, names, halves = 2) {
     total,
     step,
     halves,
+    ...(shiftCount === null ? {} : {shiftCount}),
     names: [...names],
     shifts,
     createdAt,

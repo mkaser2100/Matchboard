@@ -1,5 +1,5 @@
 import { setup, matrix } from "./subPlan.js";
-import { positionNumber, roleFor } from "./shared.js";
+import { clock, positionNumber, roleFor } from "./shared.js";
 import {
   screens,
   statusText,
@@ -54,7 +54,7 @@ function menu(title, items) {
 function timeline(game) {
   return (game.halves === 1 ? ["Full game"] : ["First half","Second half"]).map((label,half)=>{
     const shifts = game.shifts.map((x,i)=> Number(game.halves !== 1 && x.start >= game.total/2) === half ?
-      `<button class="${i===state.shiftIndex?'on':''}" aria-pressed="${i===state.shiftIndex}" data-action="shift" data-index="${i}">${x.start}–${x.end}′</button>` : "").join("");
+      `<button class="${i===state.shiftIndex?'on':''}" aria-pressed="${i===state.shiftIndex}" data-action="shift" data-index="${i}">${clock(x.start)}–${clock(x.end)}</button>` : "").join("");
     return shifts ? `<div><small>${label}</small>${shifts}</div>` : "";
   }).join("");
 }
@@ -181,13 +181,13 @@ export function draw() {
           '" value="' +
           v +
           '"></progress><b>' +
-          v +
-          "′</b></div>",
+          clock(v) +
+          "</b></div>",
       )
       .join("") +
     "</section><section><h3>Sub plan</h3>" +
     state.game.shifts
-      .map((x, i) => "<p><b>" + x.start + "′</b> &nbsp; " + plan(i) + "</p>")
+      .map((x, i) => "<p><b>" + clock(x.start) + "</b> &nbsp; " + plan(i) + "</p>")
       .join("") +
     "</section></aside></div>";
   let nav = $("nav");

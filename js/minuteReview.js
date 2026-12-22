@@ -65,13 +65,13 @@ export function minuteReview(m, rows, totals) {
   // Whole-shift totals can make an otherwise sensible target unattainable.
   const possibleTotals = S.reduce(
     (values, s) => {
-      const duration = Math.round((s.end - s.start) * 2);
+      const duration = Math.round(s.end * 60) - Math.round(s.start * 60);
       return new Set([...values, ...[...values].map((v) => v + duration)]);
     },
     new Set([0]),
   );
-  const achievable = [...possibleTotals]
-    .map((v) => v / 2)
+  const achievable = S.every(s => Math.abs((s.end-s.start)-step)<1e-8) ? Array.from({length:S.length+1},(_,i)=>i*step) : [...possibleTotals]
+    .map((v) => v / 60)
     .sort((a, b) => a - b);
   const comparison = P.map((p, i) => {
     const actual = totals[i],
