@@ -1,0 +1,340 @@
+import { screens, statusText, state, $, modal, popup, esc } from "./shared.js";
+const returnTo = location.origin + location.pathname;
+const table = "matchboard_accounts";
+let db,
+  session,
+  revision = 0,
+  owner,
+  version = 0,
+  pendingName = "",
+  intent = "load";
+const rememberKey = "matchboard.remember.v2";
+// Session-only by default. Persistent login is opt-in.
+const storage = {
+  getItem(k) {
+    return sessionStorage.getItem(k) ?? localStorage.getItem(k);
+  },
+  setItem(k, v) {
+    this.removeItem(k);
+    (localStorage.getItem(rememberKey) === "yes"
+      ? localStorage
+      : sessionStorage
+    ).setItem(k, v);
+  },
+  removeItem(k) {
+    localStorage.removeItem(k);
+    sessionStorage.removeItem(k);
+  },
+};
+export function change() {
+  version++;
+  state.dirty = true;
+  screens.draw();
+  $("#save").hidden = false;
+  statusText("Unsaved");
+}
+function header() {
+  $("#account").innerHTML =
+    (state.username ? "@" + esc(state.username) + " " : "") +
+    '<button id="load">Load saved teams</button> ' +
+    (session ? '<button id="logout">Sign out</button>' : "");
+  $("#load").onclick = () => start("load");
+  if (session)
+    $("#logout").onclick = async () => {
+      if (
+        state.busy ||
+        (state.dirty && !confirm("Discard unsaved changes and sign out?"))
+      )
+        return;
+      const { error } = await db.auth.signOut({ scope: "local" });
+      if (error) {
+        $("#feedback").textContent = error.message;
+        return;
+      }
+      clearWorkspace();
+    };
+}
+function clearWorkspace() {
+  state.dirty = false;
+  state.teams = [];
+  state.username = null;
+  session = null;
+  owner = null;
+  revision = 0;
+  pendingName = "";
+  modal.close();
+  statusText("");
+  $("#feedback").textContent = "";
+  screens.home();
+  header();
+}
+function start(action) {
+  if (state.busy) return;
+  intent = action;
+  $("#feedback").textContent = "";
+  if (!db) {
+    $("#feedback").textContent = "Cloud unavailable. Reload when online.";
+    return;
+  }
+  if (!session) authForm(action === "save" ? "signup" : "signin");
+  else run(() => openAccount());
+}
+function authForm(mode, notice = "", email = "") {
+  const signup = mode === "signup",
+    reset = mode === "reset",
+    update = mode === "update",
+    claim = mode === "claim";
+  const nameField =
+    '<label>Unique user ID<input name="username" required maxlength=24 autocomplete="off" autocapitalize="none" value="' +
+    esc(pendingName) +
+    '"></label><small>3–24 letters, numbers or underscores. IDs ignore capitalization.</small>';
+  const password =
+    "<label>" +
+    (update ? "New password" : "Password") +
+    '<input type=password required name=password autocomplete="' +
+    (signup || update ? "new-password" : "current-password") +
+    '" ' +
+    (signup || update ? "minlength=10" : "") +
+    "></label>";
+  const titles = {
+    signup: "Create an account",
+    signin: "Sign in",
+    reset: "Reset password",
+    update: "Choose a new password",
+    claim: "Choose your user ID",
+  };
+  const labels = {
+    signup: "Create account",
+    signin: "Sign in",
+    reset: "Send reset link",
+    update: "Update password",
+    claim: "Continue",
+  };
+  popup(
+    titles[mode],
+    (notice ? "<p role=status>" + esc(notice) + "</p>" : "") +
+      (signup || claim ? nameField : "") +
+      (!claim && !update
+        ? '<label>Email<input name=email type=email required autocomplete=email value="' +
+          esc(email) +
+          '"></label>'
+        : "") +
+      (!claim && !reset ? password : "") +
+      (signup || update
+        ? "<small>At least 10 characters</small><label>Confirm password<input type=password name=confirm required autocomplete=new-password></label>"
+        : "") +
+      (signup || mode === "signin"
+        ? '<label style="display:block"><input type=checkbox name=remember> Remember me on this device</label>'
+        : "") +
+      "<div role=alert id=authError></div>",
+    labels[mode],
+    (data) => {
+      run(() => submit(mode, data));
+      return false;
+    },
+  );
+  const switchTo = (label, target) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = label;
+    button.onclick = () =>
+      authForm(target, "", modal.querySelector("[name=email]")?.value);
+    modal.append(button);
+  };
+  if (signup || reset) switchTo("Already registered? Sign in", "signin");
+  if (mode === "signin") {
+    switchTo("Forgot password?", "reset");
+    switchTo("Create account", "signup");
+  }
+}
+async function run(fn) {
+  if (state.busy) return;
+  state.busy = true;
+  const lock = (value) => {
+    for (const el of document.querySelectorAll(
+      "dialog button,dialog input,#save,#load,#logout",
+    ))
+      el.disabled = value;
+  };
+  lock(true);
+  try {
+    await fn();
+  } catch (e) {
+    const message =
+      e.code === "23505"
+        ? "That user ID is already taken. Choose another."
+        : e.message || "Unable to connect. Try again.";
+    (modal.open ? $("#authError") : $("#feedback")).textContent = message;
+    statusText(state.dirty ? "Unsaved" : "");
+  } finally {
+    state.busy = false;
+    lock(false);
+  }
+}
+async function checkName(value) {
+  pendingName = value.trim().toLowerCase();
+  if (!/^[a-z0-9_]{3,24}$/.test(pendingName))
+    throw Error("Use 3–24 letters, numbers or underscores.");
+  const { data, error } = await db.rpc("matchboard_name_available", {
+    candidate: pendingName,
+  });
+  if (error) throw error;
+  if (!data) throw Error("That user ID is already taken. Choose another.");
+}
+async function submit(mode, d) {
+  if (d.confirm !== undefined && d.password !== d.confirm)
+    throw Error("Passwords do not match.");
+  if (mode === "reset") {
+    const { error } = await db.auth.resetPasswordForEmail(d.email, {
+      redirectTo: returnTo,
+    });
+    if (error) throw error;
+    return authForm(
+      "signin",
+      "Check your email for a password reset link.",
+      d.email,
+    );
+  }
+  if (mode === "update") {
+    const { error } = await db.auth.updateUser({ password: d.password });
+    if (error) throw error;
+    modal.close();
+    statusText("Password updated");
+    header();
+    return;
+  }
+  if (mode === "claim") {
+    await checkName(d.username);
+    return register();
+  }
+  if (mode === "signup") await checkName(d.username);
+  localStorage.setItem(rememberKey, d.remember ? "yes" : "no");
+  const credentials = { email: d.email.trim(), password: d.password };
+  const { data, error } =
+    mode === "signup"
+      ? await db.auth.signUp({
+          ...credentials,
+          options: {
+            emailRedirectTo: returnTo,
+            data: { matchboard_name: pendingName },
+          },
+        })
+      : await db.auth.signInWithPassword(credentials);
+  if (error) throw error;
+  if (!data.session)
+    return authForm(
+      "signin",
+      "Check your email and confirm your account if needed. Keep this tab open, then sign in here to finish. Your draft is still here.",
+      d.email,
+    );
+  session = data.session;
+  header();
+  await openAccount();
+}
+async function openAccount() {
+  if (owner && session.user.id !== owner)
+    throw Error("Sign in with the original account.");
+  if (!owner) {
+    const { data, error } = await db
+      .from(table)
+      .select("*")
+      .eq("owner_id", session.user.id)
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) {
+      pendingName = session.user.user_metadata?.matchboard_name || pendingName;
+      if (!pendingName) return authForm("claim");
+      try {
+        await checkName(pendingName);
+      } catch (e) {
+        return authForm("claim", e.message);
+      }
+      return register();
+    }
+    owner = data.owner_id;
+    revision = data.revision;
+    state.username = data.username;
+    state.teams = [...data.teams, ...state.teams];
+  }
+  modal.close();
+  header();
+  if (intent === "save") await persist();
+  else {
+    screens.home();
+    statusText(state.dirty ? "Draft included · unsaved" : "Teams loaded");
+  }
+}
+async function register() {
+  const { data, error } = await db
+    .from(table)
+    .insert({ owner_id: session.user.id, username: pendingName })
+    .select("*")
+    .single();
+  if (error?.code === "23505")
+    return authForm("claim", "That user ID is already taken. Choose another.");
+  if (error) throw error;
+  owner = data.owner_id;
+  revision = data.revision;
+  state.username = data.username;
+  return openAccount();
+}
+async function persist() {
+  const snapshot = version;
+  statusText("Saving…");
+  const { data, error } = await db
+    .from(table)
+    .update({ teams: structuredClone(state.teams), revision: revision + 1 })
+    .eq("owner_id", owner)
+    .eq("revision", revision)
+    .select("revision")
+    .maybeSingle();
+  if (error) throw error;
+  if (!data)
+    throw Error(
+      "Save conflict. Another session changed your teams. Your edits have not been saved.",
+    );
+  revision = data.revision;
+  state.dirty = version !== snapshot;
+  statusText(state.dirty ? "Unsaved" : "✓ Saved");
+}
+export async function connect() {
+  screens.home();
+  header();
+  $("#save").onclick = () => start("save");
+  const recovery = location.hash.includes("type=recovery");
+  try {
+    db = window.supabase.createClient(
+      "https://squcmdsivnnxzblsfciu.supabase.co",
+      "sb_publishable_pumFxQJ7pYyRC8lrjSvtZA_x63TVYtq",
+      { auth: { storageKey: "matchboard.auth.v2", storage } },
+    );
+    const { data, error } = await db.auth.getSession();
+    if (error) throw error;
+    session = data.session;
+    header();
+    if (recovery && session) authForm("update");
+    else if (location.hash.includes("error"))
+      $("#feedback").textContent =
+        "This email link expired. Request another link.";
+    db.auth.onAuthStateChange((event, next) => {
+      if (event === "SIGNED_OUT" && session) clearWorkspace();
+      else if (next && owner && next.user.id !== owner) clearWorkspace();
+      else if (next) {
+        session = next;
+        header();
+      }
+    });
+  } catch {
+    $("#feedback").textContent =
+      "Cloud unavailable. You can still build a lineup.";
+  }
+}
+modal.addEventListener("cancel", (e) => {
+  if (state.busy) e.preventDefault();
+});
+window.onbeforeunload = (e) => {
+  if (state.dirty || state.busy) {
+    e.preventDefault();
+    e.returnValue = true;
+  }
+};
