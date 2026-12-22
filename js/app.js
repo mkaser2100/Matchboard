@@ -52,8 +52,8 @@ function menu(title, items) {
     `<button data-action="${action}">${text}</button>`).join("")}</div></details>`;
 }
 function timeline(game) {
-  return ["First half","Second half"].map((label,half)=>{
-    const shifts = game.shifts.map((x,i)=> Number(x.start >= game.total/2) === half ?
+  return (game.halves === 1 ? ["Full game"] : ["First half","Second half"]).map((label,half)=>{
+    const shifts = game.shifts.map((x,i)=> Number(game.halves !== 1 && x.start >= game.total/2) === half ?
       `<button class="${i===state.shiftIndex?'on':''}" aria-pressed="${i===state.shiftIndex}" data-action="shift" data-index="${i}">${x.start}–${x.end}′</button>` : "").join("");
     return shifts ? `<div><small>${label}</small>${shifts}</div>` : "";
   }).join("");

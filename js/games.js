@@ -13,7 +13,7 @@ export function newGame(template) {
         ? ""
         : "<label>Players per side<select name=n>" +
           options([5, 7, 9, 11], 9) +
-          "</select></label><div class=row><label>Game minutes<input type=number name=total required min=1 max=180 value=60></label><label>Shift minutes<input type=number name=step required min=1 max=180 step=.5 value=7.5></label></div><p>Exclude halftime. A shorter final shift is added if needed.</p><details><summary>Available players</summary>" +
+          "</select></label><label>Number of halves<select name=halves>" + options([1, 2], 2) + "</select></label><div class=row><label>Game minutes<input type=number name=total required min=1 max=180 value=60></label><label>Shift minutes<input type=number name=step required min=1 max=180 step=.5 value=7.5></label></div><p>Exclude halftime. A shorter final shift is added at the end of each half if needed.</p><details><summary>Available players</summary>" +
           state.team.roster
             .map(
               (x, i) =>
@@ -36,7 +36,7 @@ export function newGame(template) {
       }
       state.game = template
         ? { ...copy(template), date: d.date, opp: d.opp }
-        : build(d.date, d.opp.trim(), +d.n, +d.total, +d.step, names);
+        : build(d.date, d.opp.trim(), +d.n, +d.total, +d.step, names, +d.halves);
       if (!template)
         state.game.settings = {
           ...state.team.rotationPreferences?.[state.game.n],

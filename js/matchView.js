@@ -41,7 +41,7 @@ function enhance(){
  const role=(n,s)=>`#${n} · ${roleFor(n,s)}`;
  let half=-1;
  g.shifts.forEach((s,i)=>{
-  const h=Number(s.start>=g.total/2);if(h!==half){panel.append(el('h4',h?'Second half':'First half','mb-half'));half=h;}
+  const h=Number(g.halves!==1 && s.start>=g.total/2);if(h!==half){panel.append(el('h4',g.halves===1?'Full game':h?'Second half':'First half','mb-half'));half=h;}
   const c=shiftChanges(g,i,positionNumber), d=el('details',null,'mb-shift');
   const active=i===state.shiftIndex; if(active)d.classList.add('mb-current');
   d.open=expanded.get(i)??(i===1||active);

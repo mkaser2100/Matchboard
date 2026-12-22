@@ -20,16 +20,16 @@ export function minuteTarget(m, p) {
 }
 export function keeperChangeAllowed(c, s, total) {
   if (c.keeper !== "Halves") return c.keeper === "Flexible";
-  const key = s.start < total / 2 ? "firstGK" : "secondGK";
+  const key = c.halves === 1 || s.start < total / 2 ? "firstGK" : "secondGK";
   return (
-    s.start === total / 2 ||
+    (c.halves !== 1 && s.start === total / 2) ||
     (c[key + "Relief"] >= 0 && s.start === c[key + "At"])
   );
 }
 export function requiredKeeper(c, s, total) {
   if (c.keeper === "Flexible") return -1;
   if (c.keeper === "Full game") return c.firstGK ?? -1;
-  const key = s.start < total / 2 ? "firstGK" : "secondGK";
+  const key = c.halves === 1 || s.start < total / 2 ? "firstGK" : "secondGK";
   if (c[key + "Relief"] >= 0 && s.start >= c[key + "At"])
     return c[key + "Relief"];
   return c[key] ?? -1;
@@ -57,7 +57,8 @@ export function substitutionGoal(c, n, count) {
   );
 }
 // A shift contributes to a half if it includes positive playing time in that half.
-export function halfShifts(shifts, total) {
+export function halfShifts(shifts, total, halves = 2) {
+  if (halves === 1) return [shifts.map((_, t) => t)];
   return [
     shifts.flatMap((s, t) => (s.start < total / 2 && s.end > 0 ? [t] : [])),
     shifts.flatMap((s, t) => (s.start < total && s.end > total / 2 ? [t] : [])),
@@ -75,7 +76,7 @@ export function hardIssues(m, rows) {
   const add = (key, message, cells = [], keys = [key]) =>
     issues.push({ key, message, cells, keys });
   const limit = restLimit(c),
-    halves = halfShifts(S, total);
+    halves = halfShifts(S, total, c.halves);
   S.forEach((s, t) => {
     const row = rows[t] || [],
       prev = rows[t - 1] || [];
@@ -229,7 +230,7 @@ export function rotationConflict(m) {
       limit +
       "-shift rest limit is impossible. Select fewer available players or allow longer rests."
     );
-  const halves = halfShifts(S, total);
+  const halves = halfShifts(S, total, c.halves);
   if (rotationPreferences(c).requireBothHalves) {
     for (let h = 0; h < 2; h++) {
       if (halves[h].length * n < P.length)
@@ -297,20 +298,20 @@ export function solve(model, highs, diagnostic = false) {
       );
   }
   if (
-    C.keeper === "Halves" &&
+    C.keeper === "Halves" && C.halves !== 1 &&
     S.some((s) => s.start < total / 2 && s.end > total / 2)
   )
     fail(
       "A shift crosses halftime. Choose Flexible keepers or use shifts that end at halftime.",
     );
   if (C.keeper === "Halves")
-    for (const key of ["firstGK", "secondGK"]) {
+    for (const key of (C.halves === 1 ? ["firstGK"] : ["firstGK", "secondGK"])) {
       if (!(C[key + "Relief"] >= 0)) continue;
       const at = C[key + "At"],
         start = key === "firstGK" ? 0 : total / 2;
       if (!(
         at > start &&
-        at < start + total / 2 &&
+        at < start + total / (C.halves === 1 ? 1 : 2) &&
         S.some((s) => s.start === at)
       ))
         fail("Choose a handoff shift within the half.");
@@ -472,7 +473,7 @@ export function solve(model, highs, diagnostic = false) {
   }
   const conflict = rotationConflict(model);
   if (conflict) fail(conflict);
-  const halves = halfShifts(S, total);
+  const halves = halfShifts(S, total, C.halves);
   for (const [i, p] of P.entries()) {
     if (rotationPreferences(C).requireBothHalves)
       for (const half of halves)

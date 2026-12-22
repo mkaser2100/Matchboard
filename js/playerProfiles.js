@@ -56,6 +56,7 @@ export function model(from = 0) {
       ...defaults,
       ...g.settings,
       ...rotationPreferences(g.settings),
+      halves: g.halves === 1 ? 1 : 2,
       from,
     },
     total: g.total,
@@ -96,12 +97,13 @@ export function profileForm(build) {
         "</option>",
     ).join("") +
     "</select></label>";
-  const halves = ["firstGK", "secondGK"];
+  const count = C.halves;
+  const halves = count === 1 ? ["firstGK"] : ["firstGK", "secondGK"];
   const halfControls = (key, h) => {
-    const start = (h * total) / 2,
-      mid = start + total / 4;
+    const start = (h * total) / count,
+      mid = start + total / (2 * count);
     const cuts = S.filter(
-      (s) => s.start > start && s.start < start + total / 2,
+      (s) => s.start > start && s.start < start + total / count,
     );
     const nearest = cuts.reduce(
       (a, b) =>
@@ -235,7 +237,7 @@ export function profileForm(build) {
       ) +
       check(
         "requireBothHalves",
-        "Require playing time in both halves",
+        count === 1 ? "Require playing time for every player" : "Require playing time in both halves",
         C.requireBothHalves,
       ) +
       '<div class="prefs"><label id="restLabel">Maximum consecutive rests' +
@@ -309,7 +311,7 @@ export function profileForm(build) {
       limit +
       " consecutive bench shift" +
       (limit === 1 ? "" : "s") +
-      (r.requireBothHalves ? " · everyone plays in both halves" : "") +
+      (r.requireBothHalves ? (count === 1 ? " · everyone plays" : " · everyone plays in both halves") : "") +
       ". Substitution goal: " +
       goal +
       " per change (" +
@@ -333,7 +335,7 @@ export function profileForm(build) {
       );
     if (
       r.requireBothHalves &&
-      halfShifts(S, total).some((h) => h.length * n < P.length)
+      halfShifts(S, total, count).some((h) => h.length * n < P.length)
     )
       warnings.push(
         "Too few lineup spots in a half for every player. Shorten shifts or change the both-halves requirement.",
@@ -426,7 +428,7 @@ export function profileForm(build) {
           " minutes before previewing.",
       );
     settings.firstGK = settings.keeper === "Flexible" ? -1 : +val("firstGK");
-    settings.secondGK = settings.keeper === "Halves" ? +val("secondGK") : -1;
+    settings.secondGK = settings.keeper === "Halves" && count === 2 ? +val("secondGK") : -1;
     for (const key of halves) {
       if (settings.keeper !== "Halves" || !$("#" + key + "ReliefLabel"))
         continue;
