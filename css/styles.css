@@ -136,7 +136,8 @@ aside section {
 }
 #pitch {
   position: relative;
-  aspect-ratio: 1.12;
+  aspect-ratio: 0.97;
+  min-height: 530px;
   border-radius: 18px;
   overflow: hidden;
   background:
@@ -161,7 +162,7 @@ aside section {
   touch-action: none;
   user-select: none;
   cursor: grab;
-  width: 21%;
+  width: 19.5%;
   font-size: clamp(11px, 2.25cqw, 17px);
   line-height: 1.2;
   text-shadow: 0 1px 3px #031423;
