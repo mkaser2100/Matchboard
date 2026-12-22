@@ -422,3 +422,43 @@ dialog.planner {
   opacity: 0.6;
   cursor: default;
 }
+
+/* Game plans: timestamps and separate delete actions. */
+.game-list-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0;
+}
+.game-card.wide {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.game-card-title {
+  font-weight: 600;
+}
+.game-card small {
+  font-size: 12px;
+  line-height: 1.45;
+}
+.game-delete {
+  flex: 0 0 auto;
+  color: #ff9c9c;
+  border-color: #9b5361;
+}
+body.light .game-delete {
+  color: #a52d3b;
+  border-color: #bd8490;
+}
+.game-delete:hover,
+.game-delete:focus-visible {
+  border-color: #e56b79;
+}
+.game-list-note {
+  display: block;
+  margin-top: 14px;
+}
