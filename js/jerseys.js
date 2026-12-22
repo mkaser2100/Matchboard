@@ -1,3 +1,4 @@
+import { positionNumber } from "./shared.js";
 import { popup, options, state } from "./shared.js";
 import { change } from "./supabase.js";
 export function kit() {
@@ -22,10 +23,14 @@ export function kit() {
 }
 export function shirt(i) {
   let { style, view, base, trim } = state.team.kit;
-  if (view === "Card") return "";
+  if (view === "Card") return "<span>#" + positionNumber(i) + "</span>";
   if (view === "Circle")
     return (
-      '<div class=dot style="background:' + base + '">' + (i + 1) + "</div>"
+      '<div class=dot style="background:' +
+      base +
+      '">' +
+      positionNumber(i) +
+      "</div>"
     );
   let stripes = {
     Solid: "",
@@ -43,7 +48,7 @@ export function shirt(i) {
     '"/><path stroke="' +
     trim +
     '" stroke-width="3" fill="none" d="M17 4Q26 17 35 4M3 19L11 23M41 23L49 19"/><text x="26" y="35" text-anchor="middle" fill="white" stroke="#102040" stroke-width="2" paint-order="stroke" font-size="17">' +
-    (i + 1) +
+    positionNumber(i) +
     "</text></svg>"
   );
 }

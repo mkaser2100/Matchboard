@@ -1,3 +1,4 @@
+import { positionNumber } from "./shared.js";
 import {
   screens,
   popup,
@@ -47,8 +48,11 @@ export function edit(i) {
       .map((_, j) => j)
       .filter((j) => !a.some((q) => q.id === j));
   popup(
-    "Position " + (i + 1),
-    "<label>On field · select to swap<select name=id>" +
+    "Position " + positionNumber(i),
+    '<label>Position number<input name="number" type="number" inputmode="numeric" required min="1" max="99" step="1" value="' +
+      positionNumber(i) +
+      '"></label><small>Applies to all shifts in this game. Choosing a number already in use swaps the two numbers.</small>' +
+      "<label>On field · select to swap<select name=id>" +
       state.game.names
         .map(
           (x, j) =>
@@ -76,8 +80,16 @@ export function edit(i) {
         )
         .join("") +
       "<p>Backups can cover multiple positions. Only on-field players earn minutes.</p>",
-    "Apply to shift",
+    "Apply changes",
     (d) => {
+      const next = Number(d.number);
+      if (next !== positionNumber(i)) {
+        const numbers = a.map((_, j) => positionNumber(j));
+        const otherIndex = numbers.indexOf(next);
+        if (otherIndex !== -1) numbers[otherIndex] = numbers[i];
+        numbers[i] = next;
+        state.game.positionNumbers = numbers;
+      }
       let old = p.id,
         id = +d.id,
         other = a.find((q) => q.id === id);

@@ -46,3 +46,11 @@ export const current = () => state.game.shifts[state.shiftIndex],
 
 // Register navigation after startup so feature modules don't import the entry point.
 export const screens = {};
+
+// Position labels belong to the game, independent of roster IDs and shifts.
+export function positionNumber(index) {
+  const game = state.game;
+  const value = game.positionNumbers?.[index];
+  if (Number.isInteger(value) && value >= 1 && value <= 99) return value;
+  return Number(game.n) === 9 && index === 6 ? 10 : index + 1;
+}

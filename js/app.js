@@ -1,3 +1,4 @@
+import { positionNumber } from "./shared.js";
 import {
   screens,
   statusText,
@@ -108,7 +109,9 @@ export function draw() {
           "</small></button>",
       )
       .join("") +
-    '</div><p id=hint>Drag to position · Tap to swap or assign backups · #1 is keeper</p><div class=row><button data-action="rotate">Balance shifts</button><button data-action="carry">Copy to later shifts</button><button data-action="print">Print</button></div></div><aside><section><h3>Bench · ' +
+    "</div><p id=hint>Drag to position · Tap to swap or assign backups · #" +
+    positionNumber(0) +
+    ' is keeper</p><div class=row><button data-action="rotate">Balance shifts</button><button data-action="carry">Copy to later shifts</button><button data-action="print">Print</button></div></div><aside><section><h3>Bench · ' +
     (state.game.names.length - state.game.n) +
     "</h3>" +
     state.game.names
