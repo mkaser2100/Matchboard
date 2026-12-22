@@ -1,18 +1,85 @@
 <!doctype html>
 <html lang="en">
-  <meta charset="utf-8" /><meta
-    name="viewport"
-    content="width=device-width, initial-scale=1"
-  /><title>Matchboard • Soccer planner</title>
-  <link rel="stylesheet" href="./css/styles.css?v=smart1" />
-  <header>
-    <b class="logo"><i>///</i> MATCHBOARD</b><small id="status"></small
-    ><button id="theme"></button><span id="account"></span
-    ><button class="primary" id="save" hidden>Save</button>
-  </header>
-  <div id="feedback" role="alert"></div>
-  <main></main>
-  <dialog></dialog>
-  <script defer src="./vendor/supabase.js"></script>
-  <script type="module" src="./js/app.js?v=smart1"></script>
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Matchboard • Soccer planner</title>
+<link rel="stylesheet" href="./css/styles.css?v=20261222-fix1" />
+<script type="importmap">
+{
+  "imports": {
+    "./js/app.js": "./js/app.js?v=20261222-fix1",
+    "./js/formations.js": "./js/formations.js?v=20261222-fix1",
+    "./js/games.js": "./js/games.js?v=20261222-fix1",
+    "./js/jerseys.js": "./js/jerseys.js?v=20261222-fix1",
+    "./js/lineup.js": "./js/lineup.js?v=20261222-fix1",
+    "./js/optimizer.js": "./js/optimizer.js?v=20261222-fix1",
+    "./js/playerProfiles.js": "./js/playerProfiles.js?v=20261222-fix1",
+    "./js/shared.js": "./js/shared.js?v=20261222-fix1",
+    "./js/solveWorker.js": "./js/solveWorker.js?v=20261222-fix1",
+    "./js/subPlan.js": "./js/subPlan.js?v=20261222-fix1",
+    "./js/substitutions.js": "./js/substitutions.js?v=20261222-fix1",
+    "./js/supabase.js": "./js/supabase.js?v=20261222-fix1",
+    "./js/teams.js": "./js/teams.js?v=20261222-fix1",
+    "./js/app.js?v=smart1": "./js/app.js?v=20261222-fix1",
+    "./js/teams.js?v=bench2": "./js/teams.js?v=20261222-fix1",
+    "./js/lineup.js?v=smart1": "./js/lineup.js?v=20261222-fix1",
+    "./js/games.js?v=smart1": "./js/games.js?v=20261222-fix1",
+    "./js/substitutions.js?v=smart1": "./js/substitutions.js?v=20261222-fix1"
+  }
+}
+</script>
+</head>
+<body>
+<header>
+  <b class="logo"><i>///</i> MATCHBOARD</b><small id="status"></small>
+  <button id="theme"></button><span id="account"></span>
+  <button class="primary" id="save" hidden>Save</button>
+</header>
+<div id="feedback" role="alert"></div>
+<main><p id="startup-message" role="status">Loading Matchboard…</p></main>
+<dialog></dialog>
+<script>
+(function () {
+  // Matchboard stores plain data; this fallback preserves arrays, objects and undefined.
+  if (typeof window.structuredClone !== 'function') {
+    window.structuredClone = function (value) {
+      var seen = new Map();
+      function clone(v) {
+        if (v === null || typeof v !== 'object') return v;
+        if (seen.has(v)) return seen.get(v);
+        if (v instanceof Date) return new Date(v.getTime());
+        var out = Array.isArray(v) ? new Array(v.length) : {};
+        seen.set(v, out);
+        Object.keys(v).forEach(function (k) {
+          Object.defineProperty(out, k, {value: clone(v[k]), enumerable: true, writable: true, configurable: true});
+        });
+        return out;
+      }
+      return clone(value);
+    };
+  }
+  window.matchboardStartupError = function (error) {
+    var message = document.getElementById('startup-message');
+    if (!message) return;
+    message.textContent = 'Matchboard could not start. Reload the page or check that all JavaScript files were deployed.';
+    message.setAttribute('role', 'alert');
+    document.getElementById('feedback').textContent = error && error.message ? error.message : 'Application startup failed.';
+    console.error('Matchboard startup:', error);
+  };
+  window.addEventListener('error', function (e) { if (e.error) window.matchboardStartupError(e.error); });
+  window.addEventListener('unhandledrejection', function (e) { window.matchboardStartupError(e.reason); });
+  setTimeout(function () {
+    if (document.getElementById('startup-message')) window.matchboardStartupError(new Error('Startup timed out.'));
+  }, 15000);
+})();
+</script>
+<script defer src="./vendor/supabase.js"></script>
+<script type="module">
+import('./js/app.js').then(function () {
+  if (document.getElementById('startup-message')) window.matchboardStartupError(new Error('Homepage did not render.'));
+}).catch(window.matchboardStartupError);
+</script>
+<script nomodule>window.matchboardStartupError(new Error('This browser does not support JavaScript modules.'));</script>
+</body>
 </html>
