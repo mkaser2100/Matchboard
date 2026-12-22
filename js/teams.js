@@ -39,13 +39,26 @@ export function roster(fresh = false) {
         revision: 0,
       }
     : state.team;
+  const game = fresh ? null : state.game;
+  const choices = new Map();
+  const parse = (text) =>
+    text
+      .split("\n")
+      .map((x) => x.trim())
+      .filter(Boolean);
+  const key = (name) => name.trim().toLowerCase();
+  const previous = new Set(t.roster.map(key));
+  const included = new Set(game?.names.map(key) ?? []);
   popup(
     fresh ? "New team" : "Team roster",
     '<label>Team name<input required maxlength=80 name=name value="' +
       esc(t.name) +
       '"></label><label>Players · one unique name per line<textarea required rows=10 name=players>' +
       esc(t.roster.join("\n")) +
-      "</textarea></label><p>Saved games keep their original rosters.</p>",
+      "</textarea></label>" +
+      (game
+        ? '<div id="gameAdditions"></div><small>Checked players join this game on the bench. Existing shifts and other games stay unchanged.</small>'
+        : "<small>To add players to an existing game, open it and select Roster.</small>"),
     fresh ? "Create team" : "Apply roster",
     (d) => {
       let names = d.players
@@ -60,6 +73,16 @@ export function roster(fresh = false) {
         alert("Enter a team and unique player names.");
         return false;
       }
+      // Append only. Slot and backup IDs are indexes into this game’s names.
+      if (game) {
+        for (const name of names) {
+          const id = key(name);
+          if (!included.has(id) && (choices.get(id) ?? !previous.has(id))) {
+            game.names.push(name);
+            included.add(id);
+          }
+        }
+      }
       t.name = d.name.trim();
       t.roster = names;
       if (fresh) {
@@ -70,4 +93,32 @@ export function roster(fresh = false) {
       change();
     },
   );
+
+  if (!game) return;
+  const input = $("dialog textarea");
+  const panel = $("#gameAdditions");
+  function refresh() {
+    panel.replaceChildren();
+    const seen = new Set(included);
+    for (const name of parse(input.value)) {
+      const id = key(name);
+      if (seen.has(id)) continue;
+      seen.add(id);
+      if (!panel.childElementCount) {
+        const title = document.createElement("h3");
+        title.textContent = "Add to this game";
+        panel.append(title);
+      }
+      const label = document.createElement("label");
+      label.style.display = "block";
+      const check = document.createElement("input");
+      check.type = "checkbox";
+      check.checked = choices.get(id) ?? !previous.has(id);
+      check.onchange = () => choices.set(id, check.checked);
+      label.append(check, " " + name);
+      panel.append(label);
+    }
+  }
+  input.oninput = refresh;
+  refresh();
 }
