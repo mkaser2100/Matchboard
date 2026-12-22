@@ -44,6 +44,7 @@ export function newGame(template) {
       if (template) {
         state.game.createdAt = state.game.updatedAt = new Date().toISOString();
         delete state.game.trials;
+        delete state.game.playingTime;
         for (const s of state.game.shifts) {
           delete s.locked;
           delete s.locks;

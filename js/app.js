@@ -1,3 +1,4 @@
+import { renderPlayingTime, resetPlayingTime, setRecommendedTargets } from "./playingTime.js";
 import { setup, matrix } from "./subPlan.js";
 import { clock, positionNumber, roleFor } from "./shared.js";
 import {
@@ -12,7 +13,7 @@ import {
   current,
   nameOf,
 } from "./shared.js";
-import { connect } from "./supabase.js";
+import { connect, change } from "./supabase.js";
 import {
   home,
   pick,
@@ -46,7 +47,9 @@ export function theme(v) {
 }
 theme(localStorage.theme === "light");
 $("#theme").onclick = () => theme(!document.body.classList.contains("light"));
-let planGame;
+let planGame, historyView;
+function clearHistory(){historyView=null;resetPlayingTime();}
+function openHistoryGame(i){clearHistory();planGame=null;openGame(i); }
 function menu(title, items) {
   return `<details class="menu"><summary>${title}</summary><div>${items.map(([action,text]) =>
     `<button data-action="${action}">${text}</button>`).join("")}</div></details>`;
@@ -60,10 +63,27 @@ function timeline(game) {
 }
 export function draw() {
   if (planGame !== state.game) planGame = null;
+  if(historyView && (historyView.team!==state.team || historyView.game!==state.game)) clearHistory();
   $("#crumbs").innerHTML = `<button data-action="teams">Teams</button> ›
     ${menu(esc(state.team.name), [["teams","Switch teams"],["roster","Manage roster"],["kit","Customize jerseys"]])}
-    › <button data-action="games">Games</button>`;
+    › <button data-action="games">Games</button><button data-action="playingTime" aria-pressed="${!!historyView}">Playing time</button>`;
   main.innerHTML = "";
+  if(historyView){
+    renderPlayingTime({
+      openGame:openHistoryGame,
+      newGame:()=>newGame(),
+      applyTargets:(game,rows)=>{
+        clearHistory();
+        planGame=null;
+        setRecommendedTargets(game,rows);
+        state.shiftIndex=0;
+        change();
+        setup();
+        if ($("#rememberRoles")) $("#rememberRoles").checked = false;
+      }
+    });
+    return;
+  }
   if (!state.game) {
     main.innerHTML +=
       "<section class=hero><h2>Game plans</h2>" +
@@ -121,7 +141,7 @@ export function draw() {
   const g = state.game;
   main.innerHTML = `<div class="row heading"><div><h2>${g.opp ? "vs "+esc(g.opp) : "Game plan"}</h2>
     <small>${esc(g.date)} · ${g.n}v${g.n} · ${g.total} min · ${g.names.length} available</small></div>
-    ${menu("Game options",[["details","Edit game details"],["kit","Customize jerseys"],["duplicate","Duplicate game"],["print","Print"],["removeGame","Delete game"]])}</div>
+    ${menu("Game options",[["newGame","+ New game"],["details","Edit game details"],["kit","Customize jerseys"],["duplicate","Duplicate game"],["print","Print"],["removeGame","Delete game"]])}</div>
     <div class="row views"><button aria-pressed="${!planGame}" data-action="lineup">Lineup</button>
     <button aria-pressed="${!!planGame}" data-action="matrix">Sub plan</button>
     <button data-action="rotate">Build sub plan</button></div>`;
@@ -185,7 +205,7 @@ export function draw() {
           "</b></div>",
       )
       .join("") +
-    "</section><section><h3>Sub plan</h3>" +
+    '<button class="wide pt-history-link" data-action="playingTime">View playing time history</button></section><section><h3>Sub plan</h3>' +
     state.game.shifts
       .map((x, i) => "<p><b>" + clock(x.start) + "</b> &nbsp; " + plan(i) + "</p>")
       .join("") +
@@ -232,7 +252,7 @@ export function sample() {
   state.team = state.teams.at(-1);
   openGame(0);
 }
-Object.assign(screens, { draw, home });
+Object.assign(screens, { draw, home:()=>{clearHistory();home();} });
 connect();
 
 const actions = {
@@ -240,21 +260,24 @@ const actions = {
   close: () => modal.close(),
   sample,
 
-  pick,
+  pick:(i)=>{clearHistory();pick(i);},
+  playingTime:()=>{historyView={team:state.team,game:state.game};draw();},
   newTeam: () => roster(true),
   roster: () => roster(),
   removeGame,
   removeListedGame,
   teams: () => {
+    clearHistory();
     home();
   },
   kit,
   games: () => {
+    clearHistory();
     state.game = null;
     draw();
   },
   newGame: () => newGame(),
-  openGame,
+  openGame:openHistoryGame,
   details,
   duplicate: () => newGame(state.game),
   shift: (index) => {
@@ -262,7 +285,7 @@ const actions = {
     draw();
   },
   resetFormation,
-  lineup: () => { planGame = null; draw(); },
+  lineup: () => { clearHistory(); planGame = null; draw(); },
   rotate: () => { if(planGame) actions.lineup(); setup(); },
   matrix: () => { planGame = state.game; draw(); },
   carry,

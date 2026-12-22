@@ -271,7 +271,7 @@ export function profileForm(build) {
       check(
         "rememberRoles",
         "Reuse roles and targets for future " + n + "v" + n + " games",
-        true,
+        C.rememberRoles !== false,
       ) +
       '<small>GK minutes count toward totals. In Halves, leave the second goalie blank for a full half. To split, choose two different GK-eligible players and a switch time. The opening keeper must match a preserved lineup. Generating previews changes before you apply them.</small><div id=problem role=alert></div><div class="planner-actions"><div><button class=primary value=build>Preview plan</button><small>Generate a recommended substitution plan.</small></div><div><button value=save>Apply settings</button><small>Keep your settings without changing the lineup.</small></div><div><button type=button id=viewGrid>View shifts & locks</button><small>Review and edit the latest preview, or current lineup if no preview exists.</small></div></div><small>Use Save on the main screen to save changes to your account.</small></form>',
   );
@@ -462,6 +462,7 @@ export function profileForm(build) {
       "autoSubs",
     ])
       settings[k] = $("#" + k).checked;
+    settings.rememberRoles = $("#rememberRoles").checked;
     Object.assign(state.game, { profiles, trials, settings });
     state.team.rotationPreferences = {
       ...state.team.rotationPreferences,
