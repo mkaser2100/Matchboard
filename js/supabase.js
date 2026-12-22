@@ -113,6 +113,12 @@ function authForm(mode, notice = "", email = "") {
   popup(
     titles[mode],
     (notice ? "<p role=status>" + esc(notice) + "</p>" : "") +
+      (signup
+        ? "<p>Already have an account with another app on this project? Sign in with that email and password. Creating an account again won’t change your password.</p>"
+        : "") +
+      (reset
+        ? "<p>Resetting your password also changes it for other apps using this same account. Keep your draft tab open.</p>"
+        : "") +
       (signup || claim ? nameField : "") +
       (!claim && !update
         ? '<label>Email<input name=email type=email required autocomplete=email value="' +
@@ -161,9 +167,12 @@ async function run(fn) {
     await fn();
   } catch (e) {
     const message =
-      e.code === "23505"
-        ? "That user ID is already taken. Choose another."
-        : e.message || "Unable to connect. Try again.";
+      e.code === "invalid_credentials" ||
+      /invalid login credentials/i.test(e.message || "")
+        ? "Email or password didn’t match. If you already registered, use your original password or choose Forgot password? below. Creating an account again won’t replace your password."
+        : e.code === "23505"
+          ? "That user ID is already taken. Choose another."
+          : e.message || "Unable to connect. Try again.";
     (modal.open ? $("#authError") : $("#feedback")).textContent = message;
     statusText(state.dirty ? "Unsaved" : "");
   } finally {
@@ -185,13 +194,13 @@ async function submit(mode, d) {
   if (d.confirm !== undefined && d.password !== d.confirm)
     throw Error("Passwords do not match.");
   if (mode === "reset") {
-    const { error } = await db.auth.resetPasswordForEmail(d.email, {
+    const { error } = await db.auth.resetPasswordForEmail(d.email.trim(), {
       redirectTo: returnTo,
     });
     if (error) throw error;
     return authForm(
       "signin",
-      "Check your email for a password reset link.",
+      "If the address is registered, check your inbox and spam folder for a reset link. After setting a new password, return here to sign in.",
       d.email,
     );
   }
@@ -224,7 +233,7 @@ async function submit(mode, d) {
   if (!data.session)
     return authForm(
       "signin",
-      "Check your email and confirm your account if needed. Keep this tab open, then sign in here to finish. Your draft is still here.",
+      "New account? Confirm your email, then return to this tab to sign in. Already registered? Use your existing password or choose Forgot password? below. Keep this tab open to preserve your draft.",
       d.email,
     );
   session = data.session;
