@@ -303,3 +303,12 @@ dialog > button {
 #account:empty {
   display: none;
 }
+.player .role {
+  font-size: clamp(9px, 1.55cqw, 13px);
+  color: #d0e8f4;
+  font-weight: 500;
+  line-height: 1.2;
+}
+dialog h2 {
+  overflow-wrap: anywhere;
+}
