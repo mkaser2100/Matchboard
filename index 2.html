@@ -1,0 +1,1008 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><title>Matchboard • Soccer planner</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      --bg: #080f1b;
+      --panel: #111e30;
+      --edge: #26394f;
+      --ink: #f1f7ff;
+      --muted: #a5bad1;
+      --mint: #5bf2c4;
+      color-scheme: dark;
+      background: var(--bg);
+      color: var(--ink);
+      margin: auto;
+      max-width: 1220px;
+      padding: 18px;
+      font: 15px system-ui;
+    }
+    body.light {
+      --bg: #edf3f8;
+      --panel: white;
+      --ink: #12283c;
+      --muted: #49647c;
+      --mint: #4fe7bd;
+      --edge: #ccdae6;
+      color-scheme: light;
+    }
+    header,
+    .row,
+    nav {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      flex-wrap: wrap;
+    }
+    header {
+      margin-bottom: 22px;
+    }
+    b.logo {
+      font-size: 21px;
+      letter-spacing: -1px;
+      margin-right: auto;
+    }
+    i {
+      color: #28d9ab;
+    }
+    button,
+    input,
+    select,
+    textarea {
+      font: inherit;
+      color: inherit;
+      background: var(--panel);
+      border: 1px solid var(--edge);
+      border-radius: 10px;
+      padding: 10px;
+      max-width: 100%;
+      min-width: 0;
+    }
+    button,
+    select {
+      cursor: pointer;
+    }
+    button:hover,
+    select:hover {
+      border-color: #20c59c;
+    }
+    .on,
+    button.primary {
+      background: var(--mint);
+      color: #092032;
+      font-weight: 700;
+      border-color: transparent;
+    }
+    section,
+    dialog {
+      background: var(--panel);
+      border: 1px solid var(--edge);
+      border-radius: 18px;
+      color: inherit;
+      padding: 18px;
+    }
+    dialog {
+      width: min(460px, 95vw);
+      max-height: 90dvh;
+    }
+    dialog::backdrop {
+      background: #020911bb;
+      backdrop-filter: blur(5px);
+    }
+    h2,
+    h3 {
+      margin: 0 0 12px;
+    }
+    p,
+    small,
+    label,
+    #status {
+      color: var(--muted);
+    }
+    label {
+      display: grid;
+      gap: 6px;
+      font-size: 14px;
+      margin: 12px 0;
+    }
+    input,
+    textarea,
+    select {
+      color: var(--ink);
+      background: var(--bg);
+      font-size: 16px;
+    }
+    input[type="color"] {
+      width: 110px;
+      height: 43px;
+      padding: 4px;
+    }
+    form button {
+      margin-top: 8px;
+    }
+    .hero {
+      max-width: 580px;
+      margin: 8vh auto;
+      padding: 30px;
+      background: linear-gradient(140deg, #23d1ac12, transparent), var(--panel);
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 320px;
+      gap: 16px;
+      margin-top: 14px;
+    }
+    aside section {
+      margin-bottom: 12px;
+    }
+    #pitch {
+      position: relative;
+      aspect-ratio: 1.12;
+      border-radius: 18px;
+      overflow: hidden;
+      background:
+        repeating-linear-gradient(0deg, #ffffff04 0 10%, transparent 10% 20%),
+        radial-gradient(ellipse at center, #17605a, #093239);
+      border: 1px solid #36736b;
+      container-type: inline-size;
+    }
+    .lines {
+      position: absolute;
+      inset: 4%;
+      width: 92%;
+      height: 92%;
+    }
+    .player {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      border: 0;
+      background: none;
+      color: white;
+      padding: 0;
+      touch-action: none;
+      user-select: none;
+      cursor: grab;
+      width: 21%;
+      font-size: clamp(11px, 2.25cqw, 17px);
+      line-height: 1.2;
+      text-shadow: 0 1px 3px #031423;
+      font-weight: 750;
+    }
+    .player svg,
+    .dot {
+      display: block;
+      width: clamp(30px, 7cqw, 54px);
+      margin: auto;
+      filter: drop-shadow(0 4px 5px #06191f66);
+    }
+    .player span {
+      max-width: 100%;
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .player small {
+      display: block;
+      color: #8bffdb;
+      font-size: 0.8em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .dot {
+      border-radius: 50%;
+      aspect-ratio: 1;
+      display: grid;
+      place-items: center;
+      border: 2px solid white;
+    }
+    .card {
+      background: #07182a;
+      padding: 6px;
+      border: 1px solid #70efcf;
+    }
+    .active {
+      outline: 2px dashed #71ffda;
+      outline-offset: 3px;
+      z-index: 2;
+    }
+    nav {
+      flex-wrap: nowrap;
+      overflow: auto;
+      margin: 14px 0 0;
+      padding-bottom: 5px;
+    }
+    nav button {
+      flex: none;
+      white-space: nowrap;
+    }
+    .stat {
+      display: grid;
+      grid-template-columns: 40% 1fr 50px;
+      align-items: center;
+      margin: 9px 0;
+      gap: 5px;
+    }
+    .stat span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    progress {
+      width: 100%;
+      accent-color: #1dd7a1;
+    }
+    .wide {
+      width: 100%;
+      margin: 5px 0;
+      text-align: left;
+    }
+    @media (max-width: 820px) {
+      .layout {
+        display: block;
+      }
+      body {
+        padding: 10px;
+      }
+      #pitch {
+        aspect-ratio: 0.78;
+      }
+      button {
+        font-size: 14px;
+      }
+      header {
+        margin-bottom: 12px;
+      }
+      aside {
+        margin-top: 12px;
+      }
+    }
+    @media print {
+      header,
+      nav,
+      .row,
+      button:not(.player),
+      #hint {
+        display: none;
+      }
+      .layout {
+        display: block;
+      }
+      #pitch {
+        width: 80%;
+        print-color-adjust: exact;
+      }
+      section {
+        break-inside: avoid;
+      }
+      body {
+        color: black;
+        --muted: #345;
+      }
+    }
+  </style>
+  <header>
+    <b class="logo"><i>///</i> MATCHBOARD</b><small id="status"></small
+    ><button id="theme"></button><span id="account"></span>
+  </header>
+  <main></main>
+  <dialog></dialog>
+  <script>
+    const $ = (s) => document.querySelector(s),
+      main = $("main"),
+      modal = $("dialog"),
+      esc = (s) =>
+        String(s ?? "")
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll('"', "&quot;"),
+      copy = structuredClone;
+    let teams = [],
+      team,
+      g,
+      k = 0,
+      db,
+      demo = false,
+      dirty = false,
+      busy = false,
+      timer;
+    function theme(v) {
+      document.body.classList.toggle("light", v);
+      $("#theme").textContent = v ? "☾ Dark" : "☀ Light";
+      localStorage.theme = v ? "light" : "dark";
+    }
+    theme(localStorage.theme === "light");
+    $("#theme").onclick = () =>
+      theme(!document.body.classList.contains("light"));
+    function statusText(v) {
+      $("#status").textContent = v;
+    }
+    function popup(title, html, ok, fn) {
+      modal.innerHTML =
+        '<form><div class=row><h2 style="margin-right:auto">' +
+        title +
+        '</h2><button type=button onclick="modal.close()" aria-label="Close">×</button></div>' +
+        html +
+        (ok ? "<button class=primary>" + ok + "</button>" : "") +
+        "</form>";
+      modal.querySelector("form").onsubmit = (e) => {
+        e.preventDefault();
+        let data = Object.fromEntries(new FormData(e.target));
+        if (fn && fn(data) !== false) modal.close();
+      };
+      modal.showModal();
+    }
+    function options(arr, val) {
+      return arr
+        .map(
+          (x) =>
+            "<option " +
+            (x == val ? "selected" : "") +
+            ">" +
+            esc(x) +
+            "</option>",
+        )
+        .join("");
+    }
+    function login() {
+      main.innerHTML =
+        '<section class=hero><small>COACH WORKSPACE</small><h1>Which team are you planning for?</h1><p>Sign in to load your teams or create your first roster.</p><form><label>Email<input required type=email name=email></label><label>Password<input type=password name=password required minlength=6></label><button class=primary>Sign in</button> <button value=new>Create account</button></form><p id=notice></p><button onclick="sample()">Try a sample team →</button></section>';
+      $("main form").onsubmit = async (e) => {
+        e.preventDefault();
+        if (!db)
+          return ($("#notice").textContent =
+            "Cloud unavailable. Check your connection and reload.");
+        let { data, error } = await db.auth[
+          e.submitter.value ? "signUp" : "signInWithPassword"
+        ](Object.fromEntries(new FormData(e.target)));
+        if (error || !data.session)
+          $("#notice").textContent =
+            error?.message ||
+            "Confirm your email, then return here to sign in.";
+        else loadTeams();
+      };
+    }
+    async function loadTeams() {
+      let { data, error } = await db.from("matchboard_teams").select("*");
+      if (error) {
+        main.textContent = error.message + " · Reload to retry";
+        return;
+      }
+      teams = data;
+      home();
+    }
+    function home() {
+      g = team = null;
+      $("#account").innerHTML =
+        '<button onclick="logout()">' +
+        (demo ? "Exit demo" : "Sign out") +
+        "</button>";
+      main.innerHTML =
+        "<section class=hero><h2>Which team?</h2>" +
+        teams
+          .map(
+            (t, i) =>
+              '<button class=wide onclick="pick(' +
+              i +
+              ')">' +
+              esc(t.name) +
+              " · " +
+              t.roster.length +
+              " players</button>",
+          )
+          .join("") +
+        '<button class=primary onclick="roster(true)">+ New team</button></section>';
+    }
+    async function logout() {
+      if (dirty || busy) return alert("Save pending. Retry before leaving.");
+      if (!demo) await db.auth.signOut();
+      location.reload();
+    }
+    function pick(i) {
+      team = teams[i];
+      g = null;
+      draw();
+    }
+    function roster(fresh = false) {
+      let t = fresh
+        ? {
+            name: "",
+            roster: [],
+            kit: {
+              style: "Solid",
+              base: "#224ca8",
+              trim: "#ffffff",
+              view: "Jersey",
+            },
+            games: [],
+            revision: 0,
+          }
+        : team;
+      popup(
+        fresh ? "New team" : "Team roster",
+        '<label>Team name<input required maxlength=80 name=name value="' +
+          esc(t.name) +
+          '"></label><label>Players · one unique name per line<textarea required rows=10 name=players>' +
+          esc(t.roster.join("\n")) +
+          "</textarea></label><p>Saved games keep their original rosters.</p>",
+        "Save roster",
+        (d) => {
+          let names = d.players
+            .split("\n")
+            .map((x) => x.trim())
+            .filter(Boolean);
+          if (
+            !names.length ||
+            !d.name.trim() ||
+            new Set(names).size !== names.length
+          ) {
+            alert("Enter a team and unique player names.");
+            return false;
+          }
+          t.name = d.name.trim();
+          t.roster = names;
+          if (fresh) {
+            teams.push(t);
+            team = t;
+            g = null;
+          }
+          change();
+        },
+      );
+    }
+    function change() {
+      draw();
+      if (demo) return;
+      dirty = true;
+      statusText("Saving…");
+      clearTimeout(timer);
+      timer = setTimeout(save, 400);
+    }
+    async function save() {
+      if (busy || !dirty) return;
+      busy = true;
+      dirty = false;
+      let t = team,
+        payload = copy({
+          name: t.name,
+          roster: t.roster,
+          games: t.games,
+          kit: t.kit,
+          revision: t.revision + 1,
+        });
+      try {
+        let q = db.from("matchboard_teams");
+        let { data, error } = await (
+          t.id
+            ? q.update(payload).eq("id", t.id).eq("revision", t.revision)
+            : q.insert(payload)
+        )
+          .select("id,revision")
+          .single();
+        if (error) throw error;
+        Object.assign(t, data);
+        busy = false;
+        statusText("✓ Saved");
+        if (dirty) save();
+      } catch (e) {
+        busy = false;
+        dirty = true;
+        statusText("Unsaved · retry");
+        alert(
+          "Could not save. Check connection or a conflicting edit on another device. " +
+            e.message,
+        );
+      }
+    }
+    $("#status").onclick = save;
+    window.onbeforeunload = (e) => {
+      if (dirty || busy) {
+        e.preventDefault();
+        e.returnValue = true;
+      }
+    };
+  </script>
+  <script>
+    const systems = {
+      5: ["1-2-1", "2-2", "3-1"],
+      7: ["2-3-1", "3-2-1", "2-2-2"],
+      9: ["2-3-2-1", "3-3-2", "3-2-3"],
+      11: ["4-3-3", "4-4-2", "4-2-3-1"],
+    };
+    function positions(f) {
+      let rows = [1, ...f.split("-").map(Number)],
+        out = [];
+      rows.forEach((n, i) => {
+        for (let j = 0; j < n; j++)
+          out.push({
+            x: 50 + (j - (n - 1) / 2) * Math.min(33, 78 / Math.max(1, n - 1)),
+            y: 89 - (79 * i) / (rows.length - 1),
+          });
+      });
+      return out;
+    }
+    function build(date, opp, n, total, step, names) {
+      let f = systems[n][0],
+        slots = positions(f).map((p, i) => ({ ...p, id: i, subs: [] }));
+      let shifts = [];
+      for (let start = 0; start < total; start += step)
+        shifts.push({
+          start,
+          end: Math.min(total, start + step),
+          slots: copy(slots),
+          f,
+        });
+      return { date, opp, n, total, step, names: [...names], shifts };
+    }
+    function newGame(template) {
+      let now = new Date();
+      now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+      popup(
+        template ? "Copy game" : "New game",
+        '<label>Game date<input required type=date name=date value="' +
+          now.toISOString().slice(0, 10) +
+          '"></label><label>Opponent · optional<input name=opp maxlength=80></label>' +
+          (template
+            ? ""
+            : "<label>Players per side<select name=n>" +
+              options([5, 7, 9, 11], 9) +
+              "</select></label><div class=row><label>Game minutes<input type=number name=total required min=1 max=180 value=60></label><label>Shift minutes<input type=number name=step required min=1 max=180 step=.5 value=7.5></label></div><p>Exclude halftime. A shorter final shift is added if needed.</p><details><summary>Available players</summary>" +
+              team.roster
+                .map(
+                  (x, i) =>
+                    '<label style="display:block"><input checked type=checkbox name=p' +
+                    i +
+                    "> " +
+                    esc(x) +
+                    "</label>",
+                )
+                .join("") +
+              "</details>"),
+        "Create lineup",
+        (d) => {
+          let names = team.roster.filter((x, i) => d["p" + i]);
+          if (!template && (names.length < +d.n || +d.step > +d.total)) {
+            alert(
+              "Select enough players for the format and a shift no longer than the game.",
+            );
+            return false;
+          }
+          g = template
+            ? { ...copy(template), date: d.date, opp: d.opp }
+            : build(d.date, d.opp.trim(), +d.n, +d.total, +d.step, names);
+          team.games.unshift(g);
+          k = 0;
+          change();
+        },
+      );
+    }
+    function details() {
+      popup(
+        "Game details",
+        '<label>Date<input type=date required name=date value="' +
+          g.date +
+          '"></label><label>Opponent · optional<input name=opp maxlength=80 value="' +
+          esc(g.opp) +
+          '"></label><button type=button onclick="removeGame()">Delete game</button> ',
+        "Save",
+        (d) => {
+          g.date = d.date;
+          g.opp = d.opp.trim();
+          change();
+        },
+      );
+    }
+    function removeGame() {
+      if (!confirm("Delete this game and all shifts?")) return;
+      team.games.splice(team.games.indexOf(g), 1);
+      g = null;
+      modal.close();
+      change();
+    }
+    function openGame(i) {
+      g = team.games[i];
+      k = 0;
+      draw();
+    }
+    function kit() {
+      let v = team.kit;
+      popup(
+        "Team look",
+        "<label>Display<select name=view>" +
+          options(["Jersey", "Card", "Circle"], v.view) +
+          "</select></label><label>Jersey design<select name=style>" +
+          options(["Solid", "Stripes", "Sash", "Hoops"], v.style) +
+          '</select></label><div class=row><label>Shirt<input type=color name=base value="' +
+          v.base +
+          '"></label><label>Accent<input type=color name=trim value="' +
+          v.trim +
+          '"></label></div>',
+        "Apply",
+        (d) => {
+          team.kit = d;
+          change();
+        },
+      );
+    }
+    function shirt(i) {
+      let { style, view, base, trim } = team.kit;
+      if (view === "Card") return "";
+      if (view === "Circle")
+        return (
+          '<div class=dot style="background:' + base + '">' + (i + 1) + "</div>"
+        );
+      let stripes = {
+        Solid: "",
+        Stripes: "M19 11V51 M33 11V51",
+        Sash: "M14 12L40 41",
+        Hoops: "M12 22H40 M12 34H40",
+      };
+      return (
+        '<svg viewBox="0 0 52 54"><path fill="' +
+        base +
+        '" stroke="#ffffffaa" d="M17 3Q26 11 35 3L45 7L51 21L42 26L39 21V51H13V21L10 26L1 21L7 7Z"/><path stroke="' +
+        trim +
+        '" stroke-width="5" d="' +
+        stripes[style] +
+        '"/><path stroke="' +
+        trim +
+        '" stroke-width="3" fill="none" d="M17 4Q26 17 35 4M3 19L11 23M41 23L49 19"/><text x="26" y="35" text-anchor="middle" fill="white" stroke="#102040" stroke-width="2" paint-order="stroke" font-size="17">' +
+        (i + 1) +
+        "</text></svg>"
+      );
+    }
+    const current = () => g.shifts[k],
+      nameOf = (id) => esc(g.names[id]);
+    function minutes(shifts = g.shifts) {
+      let a = g.names.map(() => 0);
+      for (let s of shifts) for (let p of s.slots) a[p.id] += s.end - s.start;
+      return a;
+    }
+    function edit(i) {
+      let a = current().slots,
+        p = a[i],
+        bench = g.names
+          .map((_, j) => j)
+          .filter((j) => !a.some((q) => q.id === j));
+      popup(
+        "Position " + (i + 1),
+        "<label>On field · select to swap<select name=id>" +
+          g.names
+            .map(
+              (x, j) =>
+                '<option value="' +
+                j +
+                '" ' +
+                (j === p.id ? "selected" : "") +
+                ">" +
+                esc(x) +
+                (bench.includes(j) ? " · bench" : "") +
+                "</option>",
+            )
+            .join("") +
+          "</select></label><h3>Backups</h3>" +
+          bench
+            .map(
+              (j) =>
+                '<label style="display:block"><input type=checkbox name=b' +
+                j +
+                " " +
+                (p.subs.includes(j) ? "checked" : "") +
+                "> " +
+                nameOf(j) +
+                "</label>",
+            )
+            .join("") +
+          "<p>Backups can cover multiple positions. Only on-field players earn minutes.</p>",
+        "Apply to shift",
+        (d) => {
+          let old = p.id,
+            id = +d.id,
+            other = a.find((q) => q.id === id);
+          p.subs = bench.filter((j) => d["b" + j]);
+          if (other) other.id = old;
+          else
+            for (let q of a) q.subs = q.subs.map((j) => (j === id ? old : j));
+          p.id = id;
+          change();
+        },
+      );
+    }
+    function rotate() {
+      if (
+        !confirm(
+          "Keep shift 1 and rebuild all later shifts to balance minutes? This also rotates the goalkeeper.",
+        )
+      )
+        return;
+      let first = g.shifts[0];
+      for (let h = 1; h < g.shifts.length; h++) {
+        let s = g.shifts[h],
+          prev = g.shifts[h - 1].slots,
+          m = minutes(g.shifts.slice(0, h)),
+          idx = (id) => prev.findIndex((p) => p.id === id);
+        let chosen = g.names
+          .map((_, i) => i)
+          .sort(
+            (a, b) =>
+              m[a] - m[b] ||
+              Number(idx(a) >= 0) - Number(idx(b) >= 0) ||
+              ((a + h) % m.length) - ((b + h) % m.length),
+          )
+          .slice(0, g.n);
+        let incoming = chosen.filter((id) => idx(id) < 0);
+        s.f = first.f;
+        let pending = prev.map((p, i) => ({
+          ...first.slots[i],
+          id: chosen.includes(p.id) ? p.id : null,
+          subs: [],
+        }));
+        for (let p of pending)
+          if (p.id === null) {
+            let j = incoming.findIndex((id) =>
+              first.slots[pending.indexOf(p)].subs.includes(id),
+            );
+            p.id = incoming.splice(Math.max(0, j), 1)[0];
+          }
+        for (let [i, p] of pending.entries())
+          p.subs = first.slots[i].subs.filter((id) => !chosen.includes(id));
+        s.slots = pending;
+      }
+      k = 0;
+      change();
+    }
+    function plan(h) {
+      let s = g.shifts[h],
+        prev = g.shifts[h - 1]?.slots,
+        ids = s.slots.map((p) => p.id);
+      if (!prev) return "Starting lineup";
+      let off = prev.filter((p) => !ids.includes(p.id)),
+        on = s.slots.filter((p) => !prev.some((q) => q.id === p.id));
+      let moves = s.slots.flatMap((p, i) =>
+        prev.some((q) => q.id === p.id) && prev[i].id !== p.id
+          ? [nameOf(p.id) + " → #" + (i + 1)]
+          : [],
+      );
+      return (
+        [
+          off.length ? "OFF · " + off.map((p) => nameOf(p.id)).join(", ") : "",
+          on.length
+            ? "ON · " +
+              on
+                .map((p) => nameOf(p.id) + " #" + (s.slots.indexOf(p) + 1))
+                .join(", ")
+            : "",
+          ...moves,
+        ]
+          .filter(Boolean)
+          .join("<br>") || "No changes"
+      );
+    }
+    function draw() {
+      main.innerHTML =
+        '<div class=row><button onclick="if(!dirty&&!busy)home();else alert(\'Wait for save\')">‹ Teams</button><b style="margin-right:auto">' +
+        esc(team.name) +
+        '</b><button onclick="roster()">Roster · ' +
+        team.roster.length +
+        '</button><button onclick="kit()">Team look</button><button onclick="g=null;draw()">Games</button><button class=primary onclick="newGame()">+ Game</button></div>';
+      if (!g) {
+        main.innerHTML +=
+          "<section class=hero><h2>Game plans</h2>" +
+          (team.games.length
+            ? team.games
+                .map((x, i) => [x, i])
+                .sort(([a], [b]) => b.date.localeCompare(a.date))
+                .map(
+                  ([x, i]) =>
+                    '<button class=wide onclick="openGame(' +
+                    i +
+                    ')">' +
+                    x.date +
+                    (x.opp ? " · vs " + esc(x.opp) : "") +
+                    " · " +
+                    x.n +
+                    "v" +
+                    x.n +
+                    " · " +
+                    x.total +
+                    " min</button>",
+                )
+                .join("")
+            : '<p>Your roster is ready. Set a date and shift length to get started.</p><button class=primary onclick="newGame()">Plan first game</button>') +
+          "</section>";
+        return;
+      }
+      let s = current(),
+        a = s.slots;
+      main.innerHTML +=
+        '<div style="margin-top:20px" class=row><h2 style="margin:0 auto 0 0">' +
+        (g.opp ? "vs " + esc(g.opp) : "Game plan") +
+        "</h2><small>" +
+        g.date +
+        " · " +
+        g.n +
+        "v" +
+        g.n +
+        " · " +
+        g.total +
+        ' min</small><select aria-label=Formation onchange="formation(this.value)">' +
+        options([...systems[g.n], "Custom"], s.f) +
+        '</select><button onclick="details()">Edit</button><button onclick="newGame(g)">Duplicate</button></div><nav>' +
+        g.shifts
+          .map(
+            (x, i) =>
+              '<button class="' +
+              (i === k ? "on" : "") +
+              '" onclick="k=' +
+              i +
+              ';draw()">' +
+              x.start +
+              "–" +
+              x.end +
+              "′</button>",
+          )
+          .join("") +
+        '</nav><div class=layout><div><div id=pitch><svg class=lines viewBox="0 0 600 600" preserveAspectRatio="none" fill="none" stroke="#a2f9db52" stroke-width="1.6"><rect x="1" y="1" width="598" height="598"/><path d="M1 300H599M153 1V101H447V1M153 599V499H447V599M226 1V36H374V1M226 599V564H374V599"/><circle cx="300" cy="300" r="66"/><circle cx="300" cy="300" r="3" fill="#ffffff88"/></svg>' +
+        a
+          .map(
+            (p, i) =>
+              '<button data-i="' +
+              i +
+              '" style="left:' +
+              p.x +
+              "%;top:" +
+              p.y +
+              '%" class="player ' +
+              (team.kit.view === "Card" ? "card" : "") +
+              '">' +
+              shirt(i) +
+              "<span>" +
+              nameOf(p.id) +
+              "</span><small>" +
+              (p.subs.length
+                ? "↳ " + p.subs.map(nameOf).join(" · ")
+                : "&nbsp;") +
+              "</small></button>",
+          )
+          .join("") +
+        '</div><p id=hint>Drag to position · Tap to swap or assign backups · #1 is keeper</p><div class=row><button onclick="rotate()">Balance shifts</button><button onclick="carry()">Copy to later shifts</button><button onclick="print()">Print</button></div></div><aside><section><h3>Bench · ' +
+        (g.names.length - g.n) +
+        "</h3>" +
+        g.names
+          .flatMap((x, j) => (a.some((p) => p.id === j) ? [] : [esc(x)]))
+          .join(" · ") +
+        "</section><section><h3>Planned minutes</h3>" +
+        minutes()
+          .map(
+            (v, i) =>
+              "<div class=stat><span>" +
+              nameOf(i) +
+              '</span><progress max="' +
+              g.total +
+              '" value="' +
+              v +
+              '"></progress><b>' +
+              v +
+              "′</b></div>",
+          )
+          .join("") +
+        "</section><section><h3>Sub plan</h3>" +
+        g.shifts
+          .map(
+            (x, i) => "<p><b>" + x.start + "′</b> &nbsp; " + plan(i) + "</p>",
+          )
+          .join("") +
+        "</section></aside></div>";
+      let nav = $("nav");
+      nav.scrollLeft =
+        $("nav .on").offsetLeft - nav.offsetLeft - nav.clientWidth / 2 + 45;
+      document.querySelectorAll(".player").forEach(bind);
+    }
+    function formation(f) {
+      let s = current();
+      s.f = f;
+      if (f !== "Custom")
+        positions(f).forEach((p, i) => Object.assign(s.slots[i], p));
+      change();
+    }
+    function carry() {
+      if (confirm("Replace all later shifts with this lineup?")) {
+        for (let s of g.shifts.slice(k + 1)) {
+          s.slots = copy(current().slots);
+          s.f = current().f;
+        }
+        change();
+      }
+    }
+    function bind(el) {
+      let i = +el.dataset.i,
+        p = current().slots[i];
+      el.onclick = (e) => {
+        if (!e.detail) edit(i);
+      };
+      el.onpointerdown = (e) => {
+        if (!e.isPrimary) return;
+        el.setPointerCapture(e.pointerId);
+        let rect = $("#pitch").getBoundingClientRect(),
+          moved = false,
+          x,
+          y;
+        el.onpointermove = (v) => {
+          let dx = v.clientX - e.clientX,
+            dy = v.clientY - e.clientY;
+          if (!moved && Math.hypot(dx, dy) < 6) return;
+          moved = true;
+          el.classList.add("active");
+          x = Math.max(11, Math.min(89, p.x + (100 * dx) / rect.width));
+          y = Math.max(10, Math.min(90, p.y + (100 * dy) / rect.height));
+          el.style.left = x + "%";
+          el.style.top = y + "%";
+        };
+        el.onpointercancel = draw;
+        el.onpointerup = () => {
+          el.onpointermove = null;
+          if (!moved) return edit(i);
+          Object.assign(p, { x, y });
+          current().f = "Custom";
+          change();
+        };
+      };
+    }
+    function sample() {
+      demo = true;
+      statusText("Demo · temporary");
+      let n =
+        "Sofia Grace Maya Ivy Nora Lucy Lily Ella Ava Mia Ruby Kate Zoey".split(
+          " ",
+        );
+      team = {
+        name: "TFA U11 Girls",
+        roster: n,
+        kit: {
+          base: "#1545ab",
+          trim: "#ffffff",
+          style: "Sash",
+          view: "Jersey",
+        },
+        games: [],
+      };
+      teams = [team];
+      g = build("2027-01-16", "Lakota", 9, 60, 7.5, n);
+      team.games = [g];
+      for (let s of g.shifts)
+        [8, 3, 5, 7].forEach((i, j) => (s.slots[i].subs = [9 + j]));
+      home();
+      team = teams[0];
+      openGame(0);
+    }
+    login();
+    async function connect({ createClient }) {
+      db = createClient(
+        "https://squcmdsivnnxzblsfciu.supabase.co",
+        "sb_publishable_pumFxQJ7pYyRC8lrjSvtZA_x63TVYtq",
+        {
+          auth: { storageKey: "matchboard-session", detectSessionInUrl: false },
+        },
+      );
+      if ((await db.auth.getSession()).data.session && !demo) loadTeams();
+    }
+    function offline() {
+      if (!demo) statusText("Offline · demo available");
+    }
+  </script>
+  <script
+    src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"
+    crossorigin="anonymous"
+    integrity="sha384-rwykjmWNwVxboyFmvK9OXN0wj9hnMHA2aAHtits54DuACyCq0M2PrSNxhRb+hvXT"
+    onload="connect(window.supabase).catch(offline)"
+    onerror="offline()"
+    async
+  ></script>
+</html>
