@@ -1,0 +1,20 @@
+Matchboard game list update
+
+Upload the extracted contents to the repository root and merge the js and css
+folders. Keep the other existing files, including vendor. Commit the changes
+and let GitHub Pages publish the update. The included index.html preserves the
+homepage startup fix and refreshes the application module versions.
+
+Game plans show creation and last-edited times in your device's local time zone.
+Games are ordered by game date, then by last edited time within that date.
+Older games without timestamps retain their saved order and show unavailable
+times. Editing a legacy game records its last-edited time without inventing a
+creation time. Duplicating a plan gives the copy its own creation time.
+
+Delete opens a confirmation describing the selected game. Click the main Save
+button afterward to persist deletions and timestamps to your saved account.
+No database schema changes or new vendor files are needed.
+
+Tested locally in Chromium with a simulated Supabase connection: new and
+duplicate timestamps, legacy records, sorting, delete cancellation, precise
+deletion, persistence after reload, mobile layout, and goalkeeper split plans.
