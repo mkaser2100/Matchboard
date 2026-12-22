@@ -1,7 +1,8 @@
+:root { --mb-minutes-low:#e66b66; --mb-minutes-medium:#e4b943; --mb-minutes-high:#20c997; }
 .mb-minute-colors progress { appearance:none; -webkit-appearance:none; height:12px; border:1px solid var(--edge); border-radius:999px; overflow:hidden; background:var(--bg); color:var(--mb-fill); }
-.mb-minute-colors progress[data-level=low],.mb-minute-legend [data-level=low]{--mb-fill:#e66b66}
-.mb-minute-colors progress[data-level=medium],.mb-minute-legend [data-level=medium]{--mb-fill:#e4b943}
-.mb-minute-colors progress[data-level=high],.mb-minute-legend [data-level=high]{--mb-fill:#20c997}
+.mb-minute-colors progress[data-level=low],.mb-minute-legend [data-level=low]{--mb-fill:var(--mb-minutes-low)}
+.mb-minute-colors progress[data-level=medium],.mb-minute-legend [data-level=medium]{--mb-fill:var(--mb-minutes-medium)}
+.mb-minute-colors progress[data-level=high],.mb-minute-legend [data-level=high]{--mb-fill:var(--mb-minutes-high)}
 .mb-minute-colors progress::-webkit-progress-bar{background:var(--bg);border-radius:999px}
 .mb-minute-colors progress::-webkit-progress-value{background:var(--mb-fill);border-radius:999px}
 .mb-minute-colors progress::-moz-progress-bar{background:var(--mb-fill);border-radius:999px}

@@ -1,0 +1,163 @@
+/* Team navigation uses the existing Matchboard theme tokens. */
+header.workspace-header {
+  display: block;
+  position: sticky;
+  top: 0;
+  z-index: 25;
+  background: var(--bg);
+  padding: 0;
+  margin: 0 0 22px;
+  border: 0;
+}
+.brand-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 58px;
+  padding: 6px 0 15px;
+  border-bottom: 1px solid var(--edge);
+}
+.workspace-header b.logo {
+  flex: 0 1 auto;
+  width: auto;
+  margin: 0 auto 0 0;
+  font-size: clamp(19px, 2.8vw, 28px);
+  white-space: nowrap;
+}
+.workspace-header .logo i { color: var(--mint); }
+.workspace-header #status { margin: 0; font-size: 12px; text-align: right; }
+.workspace-header #status:empty { display: none; }
+.workspace-header #save { margin: 0; white-space: nowrap; }
+.workspace-header #save[hidden] { display: none; }
+.account-menu { flex: 0 0 auto; }
+.account-menu summary {
+  display: grid;
+  place-items: center;
+  border: 0;
+  padding: 9px;
+  min-width: 44px;
+  background: transparent;
+}
+.account-menu summary:after { content: none; }
+.account-menu svg { width: 24px; height: 24px; }
+.account-menu > div { width: 218px; }
+.account-menu #account {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 0 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.account-menu #account button { margin: 0 -4px; width: calc(100% + 8px); }
+.workspace-header #crumbs {
+  display: block;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 22px 0 24px;
+  border-bottom: 1px solid var(--edge);
+}
+.workspace-header #crumbs:empty { display: none; }
+.team-title { margin-bottom: 14px; }
+.team-title .menu { display: inline-block; max-width: 100%; }
+.workspace-header #crumbs .team-title summary {
+  font-size: clamp(18px, 2.1vw, 24px);
+  font-weight: 700;
+  padding: 5px 0;
+  min-height: 36px;
+  background: transparent;
+  color: var(--ink);
+  line-height: 1.25;
+}
+.workspace-header #crumbs .team-title .menu > div { left: 0; right: auto; }
+.team-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0,1fr));
+  gap: 12px;
+}
+.workspace-header #crumbs .team-tabs button {
+  background: transparent;
+  border: 1px solid var(--edge);
+  color: var(--ink);
+  font-size: clamp(14px, 1.8vw, 19px);
+  font-weight: 550;
+  min-height: 48px;
+  border-radius: 10px;
+  padding: 10px 4px;
+  line-height: 1.2;
+}
+.workspace-header #crumbs .team-tabs button:hover { background: var(--panel); border-color: var(--accent); }
+.workspace-header #crumbs .team-tabs button[aria-pressed="true"] {
+  background: var(--mint);
+  border-color: var(--mint);
+  color: #092032;
+  font-weight: 700;
+}
+.workspace-header #crumbs .team-tabs button:focus-visible,
+.account-menu summary:focus-visible,
+.team-title summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.team-games,.team-roster-page {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+}
+.team-section-heading,.resume-game,.roster-context {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.team-section-heading h2 { margin: 0; }
+.team-section-heading small { display: block; margin-top: 4px; }
+.resume-game,.roster-context { padding: 12px 15px; border: 1px solid var(--edge); border-radius: 12px; background: var(--panel); }
+.resume-game small,.roster-context small { display: block; margin-top: 4px; overflow-wrap: anywhere; }
+.team-games .game-list-row { margin: 10px 0; }
+.team-games .game-card { padding: 14px; }
+.roster-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.roster-list { border: 1px solid var(--edge); border-radius: 12px; overflow: hidden; background: var(--panel); }
+.roster-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; min-height: 50px; }
+.roster-row + .roster-row { border-top: 1px solid var(--edge); }
+.roster-row > div { min-width: 0; overflow-wrap: anywhere; }
+.roster-roles { display: block; margin-top: 4px; }
+.roster-included { flex: 0 0 auto; color: var(--accent); }
+.roster-row button { flex: 0 0 auto; }
+.roster-note { font-size: 13px; line-height: 1.5; }
+/* Match the simple dashboard overview in the approved concept. */
+.pt-dashboard { background: transparent; border: 0; padding: 0; border-radius: 0; margin: 0; }
+.pt-summary-heading { margin: 0 0 16px; }
+.pt-summary-heading h2 { margin: 0; font-size: clamp(23px, 2.8vw, 29px); }
+.pt-period { border-radius: 999px; background: var(--panel); color: var(--muted); font-size: 13px; padding: 5px 10px; white-space: nowrap; border: 1px solid var(--edge); }
+.pt-stats { margin: 12px 0 20px; gap: 12px; }
+.pt-stats > div { border: 0; background: transparent; padding: 0; gap: 8px; }
+.pt-stats small { font-size: clamp(12px,1.6vw,15px); }
+.pt-stats strong { font-size: clamp(25px,3vw,32px); line-height: 1.1; }
+.pt-stats .pt-needs-time strong { color: var(--mb-minutes-medium); }
+body.light .pt-stats .pt-needs-time strong { color: #805d00; }
+.pt-toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; padding: 14px 0 0; border-top: 1px solid var(--edge); margin-bottom: 12px; }
+.pt-head-actions button { background: transparent; }
+@media (max-width: 600px) {
+  .brand-bar { flex-wrap: wrap; gap: 6px; padding-bottom: 10px; min-height: 52px; }
+  .workspace-header b.logo { font-size: clamp(17px, 4.8vw, 21px); }
+  .workspace-header #status { order: 4; width: 100%; text-align: right; }
+  .workspace-header #save { padding: 9px 8px; font-size: 12px; }
+  .workspace-header #crumbs { padding: 12px 0 14px; }
+  .team-title { margin-bottom: 8px; }
+  .team-tabs { gap: 6px; }
+  .workspace-header #crumbs .team-tabs button { min-height: 44px; font-size: 14px; }
+  header.workspace-header { margin-bottom: 16px; }
+  .pt-stats { gap: 8px; }
+  .pt-stats small { font-size: 12px; }
+  .roster-row { padding: 10px; }
+}
+@media (max-width: 350px) {
+  .workspace-header b.logo { font-size: 16px; }
+  .account-menu summary { padding: 6px; min-width: 36px; }
+  .workspace-header #save { padding: 8px 6px; }
+}
+@media print {
+  header.workspace-header,.pt-toolbar { display: none; }
+}

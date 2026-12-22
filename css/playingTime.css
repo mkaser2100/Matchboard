@@ -19,20 +19,17 @@
 .pt-scroll td small {display:block;font-size:11px;margin-top:4px}
 .pt-scroll tr:last-child td,.pt-scroll tr:last-child th {border-bottom:0}
 .pt-cell {display:inline-block;min-width:50px;padding:6px 9px;border-radius:7px;font-size:13px;font-weight:650;text-align:center;white-space:nowrap}
-.pt-cell.low {background:#8c343c;color:#fff0ef}
-.pt-cell.medium {background:#84621b;color:#fff3c7}
-.pt-cell.high {background:#14755a;color:#e4fff3}
+.pt-cell.low {background:var(--mb-minutes-low);color:#0b1724}
+.pt-cell.medium {background:var(--mb-minutes-medium);color:#0b1724}
+.pt-cell.high {background:var(--mb-minutes-high);color:#0b1724}
 .pt-cell.absent {background:var(--bg);color:var(--muted)}
-body.light .pt-cell.low {background:#fbd9d8;color:#8c2933}
-body.light .pt-cell.medium {background:#ffe9ac;color:#755000}
-body.light .pt-cell.high {background:#b8f1da;color:#075942}
 .pt-game-link,.pt-player-link {border:0;background:transparent;padding:4px;font-weight:650;text-align:inherit}
 .pt-game-link small {display:block;line-height:1.4;white-space:normal;min-width:100px;font-weight:400}
 .pt-game-link:hover,.pt-player-link:hover {text-decoration:underline;color:var(--ink)}
 .pt-next {border-top:1px solid var(--edge);margin-top:24px;padding-top:18px}
 .pt-next label {max-width:520px}
 .pt-footer {justify-content:space-between;margin-top:14px}
-.pt-priority {display:inline-block;color:#e4b943;font-size:11px}
+.pt-priority {display:inline-block;color:var(--mb-minutes-medium);font-size:11px}
 body.light .pt-priority {color:#805d00}
 .pt-empty {text-align:center;border:1px dashed var(--edge);border-radius:10px;padding:24px;color:var(--muted)}
 .pt-actual-list,.pt-manage,.pt-player-history {max-height:48vh;overflow:auto}
