@@ -313,3 +313,112 @@ dialog > button {
 dialog h2 {
   overflow-wrap: anywhere;
 }
+dialog.planner {
+  width: min(1140px, 96vw);
+  padding: 18px;
+}
+.planner table {
+  border-collapse: separate;
+  border-spacing: 3px;
+  font-size: 14px;
+  min-width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.planner .scroll {
+  overflow: auto;
+  max-height: 52dvh;
+  margin: 10px 0;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+}
+.planner th {
+  background: var(--panel);
+  text-align: left;
+  padding: 4px;
+  white-space: nowrap;
+}
+.planner thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.planner th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  max-width: 135px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.planner thead th:first-child {
+  z-index: 3;
+}
+.planner td {
+  text-align: center;
+}
+.planner td select {
+  width: 142px;
+  font-size: 14px;
+  padding: 7px;
+}
+.planner td input[type="number"] {
+  width: 76px;
+  padding: 7px;
+}
+.planner input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  vertical-align: middle;
+  accent-color: #0ab98b;
+}
+.planner td button {
+  width: 100%;
+  min-width: 53px;
+  font-weight: 700;
+}
+.planner .key small {
+  padding: 6px 10px;
+  border-radius: 8px;
+  text-transform: capitalize;
+}
+.planner .primary {
+  background: #60e9bd;
+  color: #043c30;
+}
+.planner .trial {
+  background: #e3caff;
+  color: #471977;
+}
+.planner .secondary {
+  background: #a5d7ff;
+  color: #103967;
+}
+.planner .keeper {
+  background: #ffe29b;
+  color: #633709;
+}
+.planner .invalid {
+  background: #ffc9c9;
+  color: #781b32;
+}
+.planner .bench {
+  color: var(--muted);
+  background: var(--bg);
+}
+.planner .prefs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+  gap: 8px;
+}
+.planner .inline {
+  display: inline-block;
+  margin-right: 16px;
+}
+.planner summary {
+  cursor: pointer;
+  font-weight: bold;
+}
+.planner button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
