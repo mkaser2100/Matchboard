@@ -502,80 +502,482 @@ body.light .game-delete {
 }
 
 /* Coaching workspace */
-body {--accent:var(--mint)}
-body.light {--accent:#006952}
-header {border-bottom:1px solid var(--edge);padding-bottom:14px}
-header b.logo {margin-right:14px}
-#crumbs, .views, .fieldbar, header {font-size:14px}
-#crumbs {display:flex;align-items:center;gap:8px;color:var(--muted);margin-right:auto;max-width:100%}
-#crumbs button,#crumbs summary,.editRoster,.views button {background:transparent;border:0}
-#crumbs summary {color:var(--ink);font-weight:650;overflow-wrap:anywhere}
-.menu {position:relative}
-.menu summary {cursor:pointer;list-style:none;border:1px solid var(--edge);background:var(--panel);padding:12px;border-radius:10px;min-height:44px}
-.menu summary::-webkit-details-marker {display:none}
-.menu summary:after {content:' ▾';color:var(--muted)}
-.menu>div {position:absolute;right:0;top:calc(100% + 5px);padding:7px;background:var(--panel);border:1px solid var(--edge);border-radius:13px;box-shadow:0 12px 35px #0004;width:204px;z-index:15}
-#crumbs .menu>div {left:0;right:auto}
-.menu button {display:block;width:100%;text-align:left;border:0;min-height:44px;color:var(--ink)}
-.menu button[hidden] {display:none}
-.menu button:hover,#crumbs button:hover,.menu summary:hover {background:var(--edge)}
-.menu [data-action=removeGame] {color:#ee6060}
-#status {margin-left:auto}
-#status[data-tone=dirty] {color:#efb656}
-.light #status[data-tone=dirty] {color:#854900}
-.heading {justify-content:space-between;overflow-wrap:anywhere}
-.heading h2 {margin:0 0 5px}
-.views {border-bottom:1px solid var(--edge);margin-top:17px}
-.views button {color:var(--muted);border-radius:0;min-height:46px;font-weight:650}
-.views button[aria-pressed=true] {color:var(--accent);box-shadow:inset 0 -3px var(--accent)}
-.views button:last-child {margin:0 0 6px auto;border:1px solid var(--accent);color:var(--accent);border-radius:9px}
-nav>div {flex:none;white-space:nowrap}
-nav>div+div {border-left:1px solid var(--edge);padding-left:14px}
-nav small {display:block;text-transform:uppercase;font-size:11px;letter-spacing:1px;margin-bottom:6px;font-weight:700}
-nav button {font-size:14px;margin-right:6px;min-height:44px}
-.fieldbar {background:var(--panel);border:1px solid var(--edge);border-radius:16px 16px 0 0;padding:10px}
-.fieldbar b {margin-right:auto}
-.fieldbar label {margin:0;display:flex;align-items:center;gap:6px}
-.fieldbar select {width:auto;margin:0}
-.fieldbar+#pitch {border-radius:0 0 16px 16px}
-.editRoster {float:right;color:var(--accent);font-size:14px;margin:-9px 0 0;padding:10px 0}
-.inline-plan {margin-top:16px}
-@media(max-width:900px){
- #crumbs:not(:empty){order:5;width:100%}
- header b.logo {font-size:17px;margin:0}
- header {gap:5px}
- header #status {order:4;width:100%;text-align:right}
- header #save {margin-left:auto}
- .fieldbar b {width:100%}
- .views,.fieldbar {gap:4px;font-size:13px}
- .views button,.fieldbar summary,.fieldbar select {padding:8px}
- #crumbs .menu>div {left:-45px}
+body {
+  --accent: var(--mint);
+}
+body.light {
+  --accent: #006952;
+}
+header {
+  border-bottom: 1px solid var(--edge);
+  padding-bottom: 14px;
+}
+header b.logo {
+  margin-right: 14px;
+}
+#crumbs,
+.views,
+.fieldbar,
+header {
+  font-size: 14px;
+}
+#crumbs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  margin-right: auto;
+  max-width: 100%;
+}
+#crumbs button,
+#crumbs summary,
+.editRoster,
+.views button {
+  background: transparent;
+  border: 0;
+}
+#crumbs summary {
+  color: var(--ink);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.menu {
+  position: relative;
+}
+.menu summary {
+  cursor: pointer;
+  list-style: none;
+  border: 1px solid var(--edge);
+  background: var(--panel);
+  padding: 12px;
+  border-radius: 10px;
+  min-height: 44px;
+}
+.menu summary::-webkit-details-marker {
+  display: none;
+}
+.menu summary:after {
+  content: " ▾";
+  color: var(--muted);
+}
+.menu > div {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 5px);
+  padding: 7px;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: 13px;
+  box-shadow: 0 12px 35px #0004;
+  width: 204px;
+  z-index: 15;
+}
+#crumbs .menu > div {
+  left: 0;
+  right: auto;
+}
+.menu button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  min-height: 44px;
+  color: var(--ink);
+}
+.menu button[hidden] {
+  display: none;
+}
+.menu button:hover,
+#crumbs button:hover,
+.menu summary:hover {
+  background: var(--edge);
+}
+.menu [data-action="removeGame"] {
+  color: #ee6060;
+}
+#status {
+  margin-left: auto;
+}
+#status[data-tone="dirty"] {
+  color: #efb656;
+}
+.light #status[data-tone="dirty"] {
+  color: #854900;
+}
+.heading {
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+}
+.heading h2 {
+  margin: 0 0 5px;
+}
+.views {
+  border-bottom: 1px solid var(--edge);
+  margin-top: 17px;
+}
+.views button {
+  color: var(--muted);
+  border-radius: 0;
+  min-height: 46px;
+  font-weight: 650;
+}
+.views button[aria-pressed="true"] {
+  color: var(--accent);
+  box-shadow: inset 0 -3px var(--accent);
+}
+.views button:last-child {
+  margin: 0 0 6px auto;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  border-radius: 9px;
+}
+nav > div {
+  flex: none;
+  white-space: nowrap;
+}
+nav > div + div {
+  border-left: 1px solid var(--edge);
+  padding-left: 14px;
+}
+nav small {
+  display: block;
+  text-transform: uppercase;
+  font-size: 11px;
+  letter-spacing: 1px;
+  margin-bottom: 6px;
+  font-weight: 700;
+}
+nav button {
+  font-size: 14px;
+  margin-right: 6px;
+  min-height: 44px;
+}
+.fieldbar {
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: 16px 16px 0 0;
+  padding: 10px;
+}
+.fieldbar b {
+  margin-right: auto;
+}
+.fieldbar label {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.fieldbar select {
+  width: auto;
+  margin: 0;
+}
+.fieldbar + #pitch {
+  border-radius: 0 0 16px 16px;
+}
+.editRoster {
+  float: right;
+  color: var(--accent);
+  font-size: 14px;
+  margin: -9px 0 0;
+  padding: 10px 0;
+}
+.inline-plan {
+  margin-top: 16px;
+}
+@media (max-width: 900px) {
+  #crumbs:not(:empty) {
+    order: 5;
+    width: 100%;
+  }
+  header b.logo {
+    font-size: 17px;
+    margin: 0;
+  }
+  header {
+    gap: 5px;
+  }
+  header #status {
+    order: 4;
+    width: 100%;
+    text-align: right;
+  }
+  header #save {
+    margin-left: auto;
+  }
+  .fieldbar b {
+    width: 100%;
+  }
+  .views,
+  .fieldbar {
+    gap: 4px;
+    font-size: 13px;
+  }
+  .views button,
+  .fieldbar summary,
+  .fieldbar select {
+    padding: 8px;
+  }
+  #crumbs .menu > div {
+    left: -45px;
+  }
 }
 @media print {
- .views,.menu,.fieldbar,.editRoster,.inline-plan #preferences {display:none}
- .inline-plan .scroll {max-height:none;overflow:visible}
- .inline-plan table {font-size:10px}
+  .views,
+  .menu,
+  .fieldbar,
+  .editRoster,
+  .inline-plan #preferences {
+    display: none;
+  }
+  .inline-plan .scroll {
+    max-height: none;
+    overflow: visible;
+  }
+  .inline-plan table {
+    font-size: 10px;
+  }
 }
-#pitch {width:100%}
-@media(max-width:560px){
- .heading>div {flex:1;min-width:0}
- .fieldbar {justify-content:space-between}
- .player .role {max-width:20vw}
+#pitch {
+  width: 100%;
 }
-@media(max-width:380px){
- header b.logo {width:100%}
- header #save {margin-left:0}
+@media (max-width: 560px) {
+  .heading > div {
+    flex: 1;
+    min-width: 0;
+  }
+  .fieldbar {
+    justify-content: space-between;
+  }
+  .player .role {
+    max-width: 20vw;
+  }
+}
+@media (max-width: 380px) {
+  header b.logo {
+    width: 100%;
+  }
+  header #save {
+    margin-left: 0;
+  }
 }
 @media print {
- .heading {display:block}
- .inline-plan button[data-cell],.inline-plan button[data-time] {
-   display:block;min-width:0;width:100%;padding:2px;font-size:10px;
-   min-height:0;color:black;print-color-adjust:exact
- }
- .inline-plan .scroll {border:0}
- .inline-plan th {position:static;background:white;color:black}
- .inline-plan {background:white;color:black;padding:0;break-inside:auto}
- .inline-plan tr {break-inside:avoid}
+  .heading {
+    display: block;
+  }
+  .inline-plan button[data-cell],
+  .inline-plan button[data-time] {
+    display: block;
+    min-width: 0;
+    width: 100%;
+    padding: 2px;
+    font-size: 10px;
+    min-height: 0;
+    color: black;
+    print-color-adjust: exact;
+  }
+  .inline-plan .scroll {
+    border: 0;
+  }
+  .inline-plan th {
+    position: static;
+    background: white;
+    color: black;
+  }
+  .inline-plan {
+    background: white;
+    color: black;
+    padding: 0;
+    break-inside: auto;
+  }
+  .inline-plan tr {
+    break-inside: avoid;
+  }
 }
 
-.planner-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px;margin:12px 0}.planner-actions>div{display:flex;flex-direction:column;align-items:flex-start;gap:6px}.planner-actions small{line-height:1.4}
+.planner-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 12px;
+  margin: 12px 0;
+}
+.planner-actions > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.planner-actions small {
+  line-height: 1.4;
+}
+
+/* Minutes strategy and review: readable in both themes, including narrow screens. */
+.minute-settings,
+.minute-review {
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  padding: 12px;
+  margin: 12px 0;
+  background: var(--panel);
+}
+.minute-settings {
+  display: grid;
+  grid-template-columns: minmax(150px, 220px) 1fr;
+  gap: 12px;
+  align-items: center;
+}
+.minute-settings label,
+.minute-settings p {
+  margin: 0;
+}
+.minute-settings p {
+  font-size: 13px;
+  margin-top: 4px;
+  line-height: 1.4;
+}
+.minute-budget {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--bg);
+  margin-top: 8px;
+}
+.minute-budget.budget-warning,
+.minute-alert {
+  background: #fff0c6;
+  color: #653c05;
+  border: 1px solid #dca957;
+}
+.minute-review-heading {
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.minute-mode {
+  color: var(--muted);
+  font-size: 12px;
+  border: 1px solid var(--edge);
+  border-radius: 20px;
+  padding: 4px 9px;
+}
+.minute-review-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.minute-review-stats > div {
+  background: var(--bg);
+  border-radius: 10px;
+  padding: 10px;
+  display: grid;
+  gap: 5px;
+}
+.minute-review-stats b {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.minute-alert,
+.minute-coverage {
+  padding: 10px 12px;
+  border-radius: 10px;
+  margin-top: 10px;
+  line-height: 1.4;
+}
+.minute-alert p,
+.minute-coverage p {
+  margin: 5px 0;
+  color: inherit;
+  font-size: 13px;
+}
+.minute-coverage {
+  border: 1px solid #dca957;
+  background: var(--bg);
+}
+.minute-coverage > strong {
+  color: #eebc6f;
+}
+.light .minute-coverage > strong {
+  color: #865005;
+}
+.minute-details {
+  margin-top: 12px;
+}
+.minute-details ul {
+  margin: 7px 0;
+  padding-left: 22px;
+}
+.minute-details li {
+  margin: 5px 0;
+  font-size: 13px;
+}
+.minute-details li small {
+  display: block;
+  margin-top: 2px;
+}
+.planner .minute-col {
+  text-align: center;
+  white-space: nowrap;
+  min-width: 62px;
+  padding: 4px;
+}
+.planner .minute-col small {
+  display: block;
+  font-size: 10px;
+  color: var(--muted);
+}
+.planned-total {
+  font-weight: 700;
+}
+.minute-delta {
+  display: inline-block;
+  padding: 5px 8px;
+  border-radius: 7px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.minute-delta.met {
+  background: #b9f4df;
+  color: #134e3e;
+}
+.minute-delta.miss {
+  background: #fff0c6;
+  color: #653c05;
+}
+.minute-delta.major {
+  background: #ffc9c9;
+  color: #781b32;
+}
+@media (max-width: 560px) {
+  .minute-settings {
+    grid-template-columns: 1fr;
+  }
+  .minute-review-stats b {
+    font-size: 16px;
+  }
+  .minute-review-stats small {
+    font-size: 11px;
+  }
+  .minute-review-stats > div {
+    padding: 7px;
+  }
+  .planner .minute-col {
+    min-width: 56px;
+  }
+}
+@media print {
+  .minute-review {
+    break-inside: avoid;
+    color: black;
+    background: white;
+  }
+  .minute-review-stats > div {
+    background: white;
+  }
+  .minute-mode,
+  .minute-review-stats small {
+    color: #333;
+  }
+}
+.minute-delta.near {
+  color: var(--muted);
+  background: var(--bg);
+}
