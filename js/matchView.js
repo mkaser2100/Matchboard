@@ -9,7 +9,18 @@ export function shiftChanges(game,index,number) {
 }
 const clock = m => {const s=Math.round(m*60);return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;};
 let lastGame, lastShift, expanded=new Map();
+function addNewGameOption(){
+ const menu=[...main.querySelectorAll('.heading .menu')].find(m=>m.querySelector('summary')?.textContent.trim()==='Game options');
+ if(!menu || menu.querySelector('[data-action="newGame"]')) return;
+ const items=menu.querySelector('div');
+ if(!items)return;
+ const button=el('button','+ New game','mb-new-game');
+ button.type='button';
+ button.dataset.action='newGame';
+ items.prepend(button);
+}
 function enhance(){
+ addNewGameOption();
  const g=state.game, layout=main.querySelector('.layout');
  if(!g||!layout)return;
  const sections=[...layout.querySelectorAll('aside > section')];
