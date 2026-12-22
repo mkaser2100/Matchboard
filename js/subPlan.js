@@ -1,6 +1,6 @@
 import { state, modal, $, esc, roleFor } from "./shared.js";
 import { model, panel, profileForm } from "./playerProfiles.js";
-import { kind, requiredKeeper } from "./optimizer.js";
+import { kind, requiredKeeper, keeperChangeAllowed } from "./optimizer.js";
 import { change } from "./supabase.js";
 let worker;
 modal.addEventListener("close", () => {
@@ -83,8 +83,7 @@ export function review(m, rows) {
       if (row.filter((i) => !prev.includes(i)).length > c.subs)
         notes.push("Shift " + (t + 1) + " exceeds the substitution goal.");
       if (
-        c.keeper !== "Flexible" &&
-        (c.keeper === "Full game" || s.start !== m.total / 2) &&
+        !keeperChangeAllowed(c, s, m.total) &&
         row[s.roles.indexOf(1)] !== prev[S[t - 1].roles.indexOf(1)]
       )
         errors.push("Keeper changes in shift " + (t + 1) + ".");

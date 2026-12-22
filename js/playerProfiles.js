@@ -64,14 +64,16 @@ export function panel(title, html) {
 export function profileForm(build) {
   const { players: P, shifts: S, settings: C, n, total } = model();
   const roles = [...new Set(S.flatMap((s) => s.roles))].sort((a, b) => a - b);
-  const keeperSelect = (key, label) =>
+  const keeperSelect = (key, label, placeholder = "Auto · eligible only") =>
     '<label id="' +
     key +
     'Label">' +
     label +
     '<select aria-label="' +
     key +
-    '"><option value="-1">Auto · eligible only</option>' +
+    '"><option value="-1">' +
+    placeholder +
+    "</option>" +
     P.map(
       (p, i) =>
         '<option value="' +
@@ -83,6 +85,56 @@ export function profileForm(build) {
         "</option>",
     ).join("") +
     "</select></label>";
+  const halves = ["firstGK", "secondGK"];
+  const halfControls = (key, h) => {
+    const start = (h * total) / 2,
+      mid = start + total / 4;
+    const cuts = S.filter(
+      (s) => s.start > start && s.start < start + total / 2,
+    );
+    const nearest = cuts.reduce(
+      (a, b) =>
+        !a || Math.abs(b.start - mid) < Math.abs(a.start - mid) ? b : a,
+      null,
+    );
+    const selected = cuts.find((s) => s.start === C[key + "At"]) || nearest;
+    return (
+      '<div class="prefs" id="' +
+      key +
+      'Group">' +
+      keeperSelect(key, h ? "Second half keeper" : "Opening keeper") +
+      (cuts.length
+        ? keeperSelect(
+            key + "Relief",
+            "Second goalie (optional)",
+            "None · play full half",
+          ) +
+          '<label id="' +
+          key +
+          'AtLabel">Switch at<select aria-label="' +
+          key +
+          'At">' +
+          cuts
+            .map(
+              (s) =>
+                '<option value="' +
+                s.start +
+                '" ' +
+                (s === selected ? "selected" : "") +
+                ">Shift " +
+                (S.indexOf(s) + 1) +
+                " · " +
+                s.start +
+                "′</option>",
+            )
+            .join("") +
+          "</select></label>"
+        : '<small id="' +
+          key +
+          'Solo">Add a shift within this half to split goalkeeper time.</small>') +
+      "</div>"
+    );
+  };
   const choice = (field, v, list) =>
     '<select aria-label="' +
     field +
@@ -160,10 +212,8 @@ export function profileForm(build) {
         "1",
         S.map((_, i) => String(i + 1)),
       ) +
-      "</label>" +
-      keeperSelect("firstGK", "Opening keeper") +
-      keeperSelect("secondGK", "Second half keeper") +
-      "</div>" +
+      "</label></div>" +
+      halves.map(halfControls).join("") +
       "<details><summary>Rotation rules</summary><div class=prefs>" +
       [
         ["cap", "Secondary shifts (hard limit)", S.length],
@@ -191,16 +241,27 @@ export function profileForm(build) {
         "Reuse roles and targets for future " + n + "v" + n + " games",
         true,
       ) +
-      '<small>GK minutes count toward totals. Halves keeps one keeper per half and allows the same keeper in both. Lock a cell to specify who. Generating previews changes before you apply them.</small><div id=problem role=alert></div><div class="row"><button class=primary value=build>Preview plan</button><button value=save>Apply profiles</button><button type=button id=viewGrid>View shifts & locks</button></div></form>',
+      '<small>GK minutes count toward totals. In Halves, leave the second goalie blank for a full half. To split, choose two different GK-eligible players and a switch time. The opening keeper must match a preserved lineup. Generating previews changes before you apply them.</small><div id=problem role=alert></div><div class="row"><button class=primary value=build>Preview plan</button><button value=save>Apply profiles</button><button type=button id=viewGrid>View shifts & locks</button></div></form>',
   );
   const form = $("#profiles");
   const val = (k) => form.querySelector('[aria-label="' + k + '"]').value;
   const rows = [...form.querySelectorAll("tbody tr")];
   const budget = () => {
-    $("#firstGKLabel").style.display =
-      val("keeper") === "Flexible" ? "none" : "grid";
-    $("#secondGKLabel").style.display =
-      val("keeper") === "Halves" ? "grid" : "none";
+    for (const key of halves) {
+      const halvesMode = val("keeper") === "Halves";
+      $("#" + key + "Group").style.display =
+        halvesMode || (key === "firstGK" && val("keeper") === "Full game")
+          ? "grid"
+          : "none";
+      const relief = $("#" + key + "ReliefLabel");
+      if (!relief) {
+        $("#" + key + "Solo").style.display = halvesMode ? "block" : "none";
+        continue;
+      }
+      relief.style.display = halvesMode ? "grid" : "none";
+      $("#" + key + "AtLabel").style.display =
+        halvesMode && +val(key + "Relief") >= 0 ? "grid" : "none";
+    }
     const bench = P.length - n,
       short = bench - Number(val("subs"));
     $("#tradeoff").textContent =
@@ -261,7 +322,24 @@ export function profileForm(build) {
     const settings = { mode: val("mode"), keeper: val("keeper") };
     settings.firstGK = settings.keeper === "Flexible" ? -1 : +val("firstGK");
     settings.secondGK = settings.keeper === "Halves" ? +val("secondGK") : -1;
-    for (const id of [settings.firstGK, settings.secondGK])
+    for (const key of halves) {
+      if (settings.keeper !== "Halves" || !$("#" + key + "ReliefLabel"))
+        continue;
+      const relief = +val(key + "Relief");
+      if (relief < 0) continue;
+      if (settings[key] < 0 || settings[key] === relief)
+        throw Error(
+          "Choose two different keepers for a split half, or select None for a full half.",
+        );
+      settings[key + "Relief"] = relief;
+      settings[key + "At"] = +val(key + "At");
+    }
+    for (const id of [
+      settings.firstGK,
+      settings.secondGK,
+      settings.firstGKRelief,
+      settings.secondGKRelief,
+    ])
       if (id >= 0 && !profiles[P[id].key].gk)
         throw Error(
           "Check GK eligible for " + P[id].name + " or choose another keeper.",

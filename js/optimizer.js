@@ -10,12 +10,21 @@ export function kind(p, r) {
     ? "secondary"
     : "invalid";
 }
+export function keeperChangeAllowed(c, s, total) {
+  if (c.keeper !== "Halves") return c.keeper === "Flexible";
+  const key = s.start < total / 2 ? "firstGK" : "secondGK";
+  return (
+    s.start === total / 2 ||
+    (c[key + "Relief"] >= 0 && s.start === c[key + "At"])
+  );
+}
 export function requiredKeeper(c, s, total) {
-  return c.keeper === "Flexible"
-    ? -1
-    : ((c.keeper === "Halves" && s.start >= total / 2
-        ? c.secondGK
-        : c.firstGK) ?? -1);
+  if (c.keeper === "Flexible") return -1;
+  if (c.keeper === "Full game") return c.firstGK ?? -1;
+  const key = s.start < total / 2 ? "firstGK" : "secondGK";
+  if (c[key + "Relief"] >= 0 && s.start >= c[key + "At"])
+    return c[key + "Relief"];
+  return c[key] ?? -1;
 }
 export function solve(model, highs) {
   const { players: P, shifts: S, settings: C, total, n } = model;
@@ -42,6 +51,20 @@ export function solve(model, highs) {
     fail(
       "A shift crosses halftime. Choose Flexible keepers or use shifts that end at halftime.",
     );
+  if (C.keeper === "Halves")
+    for (const key of ["firstGK", "secondGK"]) {
+      if (!(C[key + "Relief"] >= 0)) continue;
+      const at = C[key + "At"],
+        start = key === "firstGK" ? 0 : total / 2;
+      if (!(
+        at > start &&
+        at < start + total / 2 &&
+        S.some((s) => s.start === at)
+      ))
+        fail("Choose a handoff shift within the half.");
+      if (!(C[key] >= 0) || C[key] === C[key + "Relief"])
+        fail("Select two different keepers for a split half.");
+    }
   const cost = [],
     rules = [],
     binary = [];
@@ -144,12 +167,7 @@ export function solve(model, highs) {
         const v = X[t][i][j],
           w = X[t - 1][i][prev.roles.indexOf(r)];
         if (!v) continue;
-        if (
-          r === 1 &&
-          (C.keeper === "Full game" ||
-            (C.keeper === "Halves" && s.start !== total / 2)) &&
-          w
-        )
+        if (r === 1 && !keeperChangeAllowed(C, s, total) && w)
           rule([term(v), term(w, -1)], "=", 0);
         if (w) rule([term(v), term(w, -1), term(y, -1)], "<=", 0, 6);
       }
