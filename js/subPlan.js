@@ -7,6 +7,7 @@ import {
   substitutionGoal,
   rotationPreferences,
 } from "./optimizer.js";
+import { minuteReview, fmtMin, signedMin } from "./minuteReview.js";
 import { change } from "./supabase.js";
 let worker;
 modal.addEventListener("close", () => {
@@ -31,7 +32,7 @@ function generate(m) {
       .forEach((el) => (el.disabled = false));
   };
   worker = new Worker(
-    new URL("./solveWorker.js?v=20261222-rotation3", import.meta.url),
+    new URL("./solveWorker.js?v=20261222-minutes1", import.meta.url),
     {
       type: "module",
     },
@@ -124,19 +125,156 @@ export function review(m, rows) {
     const issues = [];
     if (p.dev && !trial)
       issues.push("development at #" + p.dev + " not achieved");
-    if (c.mode === "Custom" && p.target !== min)
-      issues.push(min + " of " + p.target + " min");
     if (p.main !== 1 && field && primary * 100 < field * c.primary)
       issues.push(Math.round((primary * 100) / field) + "% primary");
     if (maxOn > c.run) issues.push(maxOn + " consecutive shifts on");
     if (!min) issues.push("no playing time");
     if (issues.length) notes.push(p.name + " · " + issues.join(", "));
   }
-  return { errors, notes, totals, hard };
+  return {
+    errors,
+    notes,
+    totals,
+    hard,
+    minutes: minuteReview(m, rows, totals),
+  };
 }
 export function matrix(proposed = null, m = model(), container = null) {
+  const root = container || modal;
+  const query = (selector) => root.querySelector(selector);
   const rows = proposed || m.shifts.map((s) => s.ids);
-  const { errors, notes, totals, hard } = review(m, rows);
+  const { errors, notes, hard, minutes } = review(m, rows);
+  const { comparison, coverage, inactive, custom, savedBudget, available } =
+    minutes;
+  const missed = comparison.filter((p) => Math.abs(p.delta) > 0.001);
+  const inactiveMisses = comparison.filter(
+    (p) => inactive && p.saved > 0 && Math.abs(p.savedDelta) > 0.001,
+  );
+  const major = missed.filter((p) => p.severity === "major");
+  const largest = Math.max(0, ...comparison.map((p) => Math.abs(p.delta)));
+  const largestNames =
+    largest > 0.001
+      ? comparison
+          .filter((p) => Math.abs(Math.abs(p.delta) - largest) < 0.001)
+          .map((p) => p.name)
+      : [];
+
+  const summary =
+    '<section class="minute-review" aria-label="Playing time review">' +
+    '<div class="row minute-review-heading"><strong>Playing time review</strong><span class="minute-mode">' +
+    esc(m.settings.mode) +
+    " mode</span></div>" +
+    '<div class="minute-review-stats"><div><small>Within one shift</small><b>' +
+    (comparison.length - major.length) +
+    " / " +
+    comparison.length +
+    "</b></div><div><small>Largest difference</small><b>" +
+    fmtMin(largest) +
+    " min</b>" +
+    (largestNames.length
+      ? "<small>" +
+        esc(largestNames.slice(0, 2).join(", ")) +
+        (largestNames.length > 2
+          ? " +" + (largestNames.length - 2) + " more"
+          : "") +
+        "</small>"
+      : "") +
+    "</div><div><small>More than one shift off</small><b>" +
+    major.length +
+    "</b></div></div>" +
+    (inactive
+      ? '<div class="minute-alert"><strong>Entered targets are inactive</strong><p>' +
+        "This strategy uses the team average of " +
+        fmtMin(available / comparison.length) +
+        " min. Choose Custom in Profiles &amp; rules to use the saved targets." +
+        (Math.abs(savedBudget - available) > 0.001
+          ? " Entered targets total " +
+            fmtMin(savedBudget) +
+            " / " +
+            fmtMin(available) +
+            " min; " +
+            (savedBudget > available ? "reduce" : "add") +
+            " " +
+            fmtMin(Math.abs(savedBudget - available)) +
+            " min to use Custom."
+          : "") +
+        "</p></div>"
+      : "") +
+    (custom && Math.abs(savedBudget - available) > 0.001
+      ? '<div class="minute-alert"><strong>Target budget does not match the game</strong><p>Targets total ' +
+        fmtMin(savedBudget) +
+        " / " +
+        fmtMin(available) +
+        " min. Adjust the targets in Profiles &amp; rules before generating a new plan.</p></div>"
+      : "") +
+    (coverage.length
+      ? '<div class="minute-coverage"><strong>Position coverage limits</strong>' +
+        coverage
+          .map(
+            (c) =>
+              "<p><b>" +
+              esc(c.label) +
+              ":</b> needs " +
+              fmtMin(c.required) +
+              " min, but " +
+              esc(c.eligible.map((p) => p.name).join(", ")) +
+              " can provide at most " +
+              fmtMin(c.available) +
+              " min within the " +
+              c.reference +
+              " targets and approved roles. At least " +
+              fmtMin(c.deficit) +
+              " extra min are needed across this group.</p>",
+          )
+          .join("") +
+        "<small>Approve additional cover, adjust the targets, or review the secondary-shift limit. The planner will never assign unapproved positions.</small></div>"
+      : "") +
+    (missed.length || inactiveMisses.length
+      ? '<details class="minute-details"><summary>Why minutes differ</summary><ul>' +
+        comparison
+          .filter(
+            (p) =>
+              Math.abs(p.delta) > 0.001 ||
+              (inactive && p.saved > 0 && Math.abs(p.savedDelta) > 0.001),
+          )
+          .sort(
+            (a, b) =>
+              Math.max(
+                Math.abs(b.delta),
+                inactive && b.saved > 0 ? Math.abs(b.savedDelta) : 0,
+              ) -
+              Math.max(
+                Math.abs(a.delta),
+                inactive && a.saved > 0 ? Math.abs(a.savedDelta) : 0,
+              ),
+          )
+          .map(
+            (p) =>
+              "<li><b>" +
+              esc(p.name) +
+              "</b> · " +
+              fmtMin(p.actual) +
+              " / " +
+              fmtMin(p.target) +
+              " min (" +
+              signedMin(p.delta) +
+              ")" +
+              (inactive && p.saved > 0
+                ? " · saved " +
+                  fmtMin(p.saved) +
+                  " min (" +
+                  signedMin(p.savedDelta) +
+                  ")"
+                : "") +
+              (p.reasons.length
+                ? "<small>" + esc(p.reasons.join(" ")) + "</small>"
+                : "") +
+              "</li>",
+          )
+          .join("") +
+        "</ul><small>Targets are goals, not hard limits. Whole shifts, approved positions, goalkeeper selections, locks and mandatory rest rules can prevent exact targets. Other differences may reflect tactical trade-offs or search limits; a specific cause is not always proven.</small></details>"
+      : "") +
+    "</section>";
   const conflicts = new Map();
   for (const issue of hard)
     for (const [i, t] of issue.cells) {
@@ -146,7 +284,11 @@ export function matrix(proposed = null, m = model(), container = null) {
   const limit = restLimit(m.settings);
   const S = m.shifts;
   const label = (s, i) => s.locked || s.locks.includes(i);
-  const render = container ? (_, html) => { container.innerHTML = html; } : panel;
+  const render = container
+    ? (_, html) => {
+        container.innerHTML = html;
+      }
+    : panel;
   render(
     proposed ? "Review proposed plan" : "Sub plan",
     "<div class=row><button id=preferences>Profiles & rules</button>" +
@@ -177,6 +319,7 @@ export function matrix(proposed = null, m = model(), container = null) {
         )
         .join("") +
       "</div>" +
+      summary +
       "<div class=scroll><table><thead><tr><th>Player</th>" +
       S.map(
         (s, t) =>
@@ -187,7 +330,7 @@ export function matrix(proposed = null, m = model(), container = null) {
           s.start +
           "′</button></th>",
       ).join("") +
-      "<th>Min</th></tr></thead><tbody>" +
+      '<th class="minute-col">Target</th><th class="minute-col">Plan</th><th class="minute-col">Δ min</th></tr></thead><tbody>' +
       m.players
         .map(
           (p, i) =>
@@ -218,8 +361,23 @@ export function matrix(proposed = null, m = model(), container = null) {
                 "</button></td>"
               );
             }).join("") +
-            "<td>" +
-            totals[i] +
+            '<td class="minute-col">' +
+            fmtMin(comparison[i].target) +
+            (inactive && comparison[i].saved > 0
+              ? "<small>Saved " + fmtMin(comparison[i].saved) + "</small>"
+              : "") +
+            '</td><td class="minute-col planned-total">' +
+            fmtMin(comparison[i].actual) +
+            '</td><td class="minute-col"><span class="minute-delta ' +
+            comparison[i].severity +
+            '" title="Planned minus active target">' +
+            signedMin(comparison[i].delta) +
+            "</span>" +
+            (inactive && comparison[i].saved > 0
+              ? "<small>Saved " +
+                signedMin(comparison[i].savedDelta) +
+                "</small>"
+              : "") +
             "</td></tr>",
         )
         .join("") +
@@ -235,14 +393,19 @@ export function matrix(proposed = null, m = model(), container = null) {
         ? "<p>Apply replaces the displayed shifts. Close to discard this preview. Profile settings are retained.</p>"
         : ""),
   );
-  $("#preferences").onclick = container ? () => $('[data-action="rotate"]').click() : setup;
+  query("#preferences").onclick = container
+    ? () => $('[data-action="rotate"]').click()
+    : setup;
   if (proposed)
-    $("#applyPlan").onclick = () => {
+    query("#applyPlan").onclick = () => {
       apply(rows);
       modal.close();
     };
   function rerender() {
-    if (container) { if (modal.open) modal.close(); return; }
+    if (container) {
+      if (modal.open) modal.close();
+      return;
+    }
     matrix(proposed, m);
   }
   (container || modal).querySelectorAll("[data-time]").forEach(
@@ -250,7 +413,7 @@ export function matrix(proposed = null, m = model(), container = null) {
       (b.onclick = () => {
         const t = +b.dataset.time;
         if (proposed) {
-          $("#gridError").textContent =
+          query("#gridError").textContent =
             "Apply the preview first to change locks.";
           return;
         }
@@ -331,18 +494,18 @@ export function matrix(proposed = null, m = model(), container = null) {
                 "</select></label><button class=primary id=swapGo>Apply swap</button>") +
             " <button id=backGrid>Back to plan</button><div role=alert id=swapError></div>",
         );
-        $("#backGrid").onclick = rerender;
-        if ($("#lockCell"))
-          $("#lockCell").onclick = () => {
+        modal.querySelector("#backGrid").onclick = rerender;
+        if (modal.querySelector("#lockCell"))
+          modal.querySelector("#lockCell").onclick = () => {
             state.game.shifts[t].locks = s.locks = locked
               ? s.locks.filter((x) => x !== i)
               : [...s.locks, i];
             change();
             rerender();
           };
-        if ($("#swapGo"))
-          $("#swapGo").onclick = () => {
-            const v = $("#swap").value;
+        if (modal.querySelector("#swapGo"))
+          modal.querySelector("#swapGo").onclick = () => {
+            const v = modal.querySelector("#swap").value;
             if (!v) return rerender();
             const candidate = structuredClone(rows),
               a = candidate[t];
@@ -356,7 +519,7 @@ export function matrix(proposed = null, m = model(), container = null) {
               x.keys.some((k) => !existing.has(k)),
             );
             if (issues.length) {
-              $("#swapError").textContent = issues
+              modal.querySelector("#swapError").textContent = issues
                 .map((x) => x.message)
                 .join(" ");
               return;

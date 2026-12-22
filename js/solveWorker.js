@@ -1,5 +1,5 @@
 import loadHighs from "../vendor/highs.mjs";
-import { solve } from "./optimizer.js?v=20261222-rotation3";
+import { solve } from "./optimizer.js?v=20261222-minutes1";
 self.onmessage = async ({ data }) => {
   try {
     const highs = await loadHighs({ print: () => {}, printErr: () => {} });

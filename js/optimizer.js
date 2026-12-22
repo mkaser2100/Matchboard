@@ -10,6 +10,14 @@ export function kind(p, r) {
     ? "secondary"
     : "invalid";
 }
+// The effective target is shared by the planner and its review screen.
+export function minuteTarget(m, p) {
+  return m.settings.mode === "Custom"
+    ? Number(p.target || 0)
+    : m.players.length
+      ? (m.total * m.n) / m.players.length
+      : 0;
+}
 export function keeperChangeAllowed(c, s, total) {
   if (c.keeper !== "Halves") return c.keeper === "Flexible";
   const key = s.start < total / 2 ? "firstGK" : "secondGK";
@@ -310,6 +318,7 @@ export function solve(model, highs, diagnostic = false) {
         fail("Select two different keepers for a split half.");
     }
   const cost = [],
+    minuteCost = [],
     rules = [],
     binary = [];
   let serial = 0;
@@ -508,30 +517,93 @@ export function solve(model, highs, diagnostic = false) {
       rule(trial, ">=", 1, 2000);
     }
     if (share.length) rule(share, ">=", 0, 0.03);
-    const target = C.mode === "Custom" ? p.target : (total * n) / P.length;
-    // Penalize large individual misses even when total absolute error ties.
-    if (C.mode !== "Custom") {
+    const target = minuteTarget(model, p);
+    // Explicit absolute-error variables also let us penalize the largest
+    // individual miss rather than simply shifting an overage to another player.
+    const delta = "minuteError" + i;
+    rule([...mins, term(delta, -1)], "<=", target);
+    rule([...mins, term(delta)], ">=", target);
+    rule([term(delta), term("maxMinuteError", -1)], "<=", 0);
+    minuteCost.push(term(delta));
+    if (C.mode === "Balanced") {
+      cost.push(term(delta, 6));
       const step = S[0].end - S[0].start;
       rule(mins, ">=", Math.floor(target / step) * step, 12);
       rule(mins, "<=", Math.ceil(target / step) * step, 12);
     }
-    for (const op of [">=", "<="])
-      rule(mins, op, target, C.mode === "Balanced" ? 6 : 50);
   }
-  const lp = [
-    "Minimize",
-    " obj: " + expr(cost),
-    "Subject To",
-    ...rules,
-    "Binary",
-    ...binary,
-    "End",
-  ].join("\n");
-  const result = highs.solve(lp, {
-    output_flag: false,
-    time_limit: diagnostic ? 3 : 12,
-    mip_rel_gap: 0.015,
-  });
+  // For Custom and Equal, optimize minutes first, before tactical preferences.
+  // Weight the largest miss to avoid one player's minutes absorbing the whole
+  // team's shortfall. Balanced retains a softer blend with tactical goals.
+  minuteCost.push(term("maxMinuteError", 2));
+  if (C.mode === "Balanced") cost.push(term("maxMinuteError", 12));
+  const priority = C.mode !== "Balanced" && !diagnostic;
+  function run(objective, seconds, extra = []) {
+    const lp = [
+      "Minimize",
+      " obj: " + expr(objective),
+      "Subject To",
+      ...rules,
+      ...extra,
+      "Binary",
+      ...binary,
+      "End",
+    ].join("\n");
+    return highs.solve(lp, {
+      output_flag: false,
+      time_limit: seconds,
+      mip_rel_gap: priority ? 0 : 0.015,
+    });
+  }
+  const extract = (result) =>
+    S.map((s, t) =>
+      s.roles.map((r, j) =>
+        ids.find((i) => result.Columns?.[X[t][i][j]]?.Primal > 0.5),
+      ),
+    );
+  const minuteScore = (rows) => {
+    const gaps = P.map((p, i) =>
+      Math.abs(
+        minuteTarget(model, p) -
+          S.reduce(
+            (a, s, t) => a + (rows[t].includes(i) ? s.end - s.start : 0),
+            0,
+          ),
+      ),
+    );
+    return gaps.reduce((a, x) => a + x, 0) + 2 * Math.max(0, ...gaps);
+  };
+  let result = run(
+    priority
+      ? minuteCost
+      : cost.concat(
+          C.mode === "Balanced"
+            ? []
+            : minuteCost.map(([v, k]) => term(v, k * 50)),
+        ),
+    diagnostic ? 3 : priority ? 8 : 12,
+  );
+  // Keep the first stage's valid incumbent if the tactical tie-breaker
+  // times out or returns no feasible assignment.
+  if (priority && result.Status !== "Infeasible") {
+    const first = extract(result);
+    if (!hardIssues(model, first).length) {
+      const score = minuteScore(first);
+      try {
+        const second = run(cost, 8, [
+          " cMinutePriority: " + expr(minuteCost) + " <= " + (score + 0.00001),
+        ]);
+        const candidate = extract(second);
+        if (
+          !hardIssues(model, candidate).length &&
+          minuteScore(candidate) <= score + 0.0001
+        )
+          result = second;
+      } catch {
+        /* the first-stage plan remains valid */
+      }
+    }
+  }
   if (result.Status === "Infeasible") {
     if (
       !diagnostic &&
@@ -575,11 +647,7 @@ export function solve(model, highs, diagnostic = false) {
       "No legal plan. Check keeper coverage, locked shifts and each player’s approved positions. Try approving an additional role, increasing the secondary-shift limit, or adjusting the rotation rules.",
     );
   }
-  const rows = S.map((s, t) =>
-    s.roles.map((r, j) =>
-      ids.find((i) => result.Columns?.[X[t][i][j]]?.Primal > 0.5),
-    ),
-  );
+  const rows = extract(result);
   const invalid = hardIssues(model, rows);
   if (invalid.length)
     fail(

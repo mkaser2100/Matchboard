@@ -70,6 +70,7 @@ export function panel(title, html) {
     '</h2><button data-action="close" aria-label="Close">×</button></div>' +
     html;
   if (!modal.open) modal.showModal();
+  modal.scrollTop = 0;
 }
 export function profileForm(build) {
   const { players: P, shifts: S, settings: C, n, total } = model();
@@ -189,6 +190,10 @@ export function profileForm(build) {
   panel(
     "Build sub plan",
     '<form id="profiles"><p>Review suggested roles before building. #4/5 and #2/3 are interchangeable. A development pick aims for one shift there, counts toward the secondary limit and stays specific to this game. Mandatory rotation rules take priority.</p>' +
+      '<div class="minute-settings"><label>Minutes strategy' +
+      choice("mode", C.mode, ["Balanced", "Equal", "Custom"]) +
+      '</label><div><strong id="modeTitle"></strong><p id="modeHelp" aria-live="polite"></p></div></div>' +
+      '<div class="minute-budget" id="budget" role="status"></div>' +
       '<div class="scroll"><table><thead><tr><th>Player</th><th>Primary</th><th>Secondary 1</th><th>Secondary 2</th><th>★ Development</th><th>GK eligible</th><th>Target min</th></tr></thead><tbody>' +
       P.map(
         (p) =>
@@ -212,9 +217,7 @@ export function profileForm(build) {
           number("Target", Math.min(p.target, total), total, 0.5) +
           "</td></tr>",
       ).join("") +
-      '</tbody></table></div><p id=budget></p><div class="prefs"><label>Minutes strategy' +
-      choice("mode", C.mode, ["Balanced", "Equal", "Custom"]) +
-      "</label><label>Keeper rotation" +
+      '</tbody></table></div><div class="prefs"><label>Keeper rotation' +
       choice("keeper", C.keeper, ["Halves", "Full game", "Flexible"]) +
       "</label><label>Generate from shift" +
       choice(
@@ -340,23 +343,55 @@ export function profileForm(build) {
       (a, row) => a + Number(row.querySelector("[type=number]").value),
       0,
     );
+    const mode = val("mode"),
+      available = n * total,
+      diff = available - sum;
+    $("#modeTitle").textContent =
+      mode === "Custom"
+        ? "Individual targets active"
+        : mode === "Equal"
+          ? "Equal playing time"
+          : "Balance minutes and positions";
+    $("#modeHelp").textContent =
+      mode === "Custom"
+        ? "The planner prioritizes your targets over tactical preferences. Mandatory rotation and approved positions still come first."
+        : (sum > 0
+            ? "Your entered targets are saved but not used in this mode. "
+            : "") +
+          "Edit any target to switch to Custom automatically, or choose Custom above.";
+    $("#budget").classList.toggle(
+      "budget-warning",
+      mode === "Custom" && Math.abs(diff) > 0.001,
+    );
     $("#budget").textContent =
-      val("mode") === "Custom"
-        ? "Targets: " +
+      mode === "Custom"
+        ? "Target budget: " +
           sum +
           " / " +
-          n * total +
-          " minutes. Difference: " +
-          (n * total - sum) +
-          " min."
+          available +
+          " min · " +
+          (Math.abs(diff) < 0.001
+            ? "Balanced budget"
+            : diff > 0
+              ? "Add " + diff + " min to your targets before previewing."
+              : "Reduce your targets by " + -diff + " min before previewing.")
         : "Available: " +
-          n * total +
+          available +
           " player-minutes · " +
-          ((n * total) / P.length).toFixed(1) +
-          " per player on average. Targets apply in Custom mode.";
+          (available / P.length).toFixed(1) +
+          " min per player on average." +
+          (sum > 0 ? " Entered targets: " + sum + " min (inactive)." : "");
+    form.querySelector('[value="build"]').disabled =
+      mode === "Custom" && Math.abs(diff) > 0.001;
   };
   budget();
-  form.oninput = budget;
+  form.oninput = (event) => {
+    if (event.target.matches('[aria-label="Target"]')) {
+      form.querySelector('[aria-label="mode"]').value = "Custom";
+    }
+    budget();
+  };
+  form.onchange = budget;
   function commit(action) {
     const profiles = {},
       trials = {};
@@ -378,6 +413,18 @@ export function profileForm(build) {
       trials[p.key] = dev;
     }
     const settings = { mode: val("mode"), keeper: val("keeper") };
+    if (
+      action === "build" &&
+      settings.mode === "Custom" &&
+      Math.abs(
+        Object.values(profiles).reduce((a, p) => a + p.target, 0) - n * total,
+      ) > 0.001
+    )
+      throw Error(
+        "Adjust your target budget to " +
+          n * total +
+          " minutes before previewing.",
+      );
     settings.firstGK = settings.keeper === "Flexible" ? -1 : +val("firstGK");
     settings.secondGK = settings.keeper === "Halves" ? +val("secondGK") : -1;
     for (const key of halves) {
@@ -416,7 +463,14 @@ export function profileForm(build) {
     Object.assign(state.game, { profiles, trials, settings });
     state.team.rotationPreferences = {
       ...state.team.rotationPreferences,
-      [n]: rotationPreferences(settings),
+      [n]: {
+        ...rotationPreferences(settings),
+        ...($("#rememberRoles").checked
+          ? { mode: settings.mode }
+          : state.team.rotationPreferences?.[n]?.mode
+            ? { mode: state.team.rotationPreferences[n].mode }
+            : {}),
+      },
     };
     if ($("#rememberRoles").checked)
       state.team.profiles = { ...state.team.profiles, ...profiles };
