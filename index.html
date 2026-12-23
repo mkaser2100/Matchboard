@@ -4,44 +4,44 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Matchboard • Soccer planner</title>
-<link rel="stylesheet" href="./css/styles.css?v=20261222-compact1" />
-<link rel="stylesheet" href="./css/matchView.css?v=20261222-compact1" />
-<link rel="stylesheet" href="./css/playingTime.css?v=20261222-compact1" />
-<link rel="stylesheet" href="./css/workspaceNav.css?v=20261222-compact1" />
+<link rel="stylesheet" href="./css/styles.css?v=coach23a" />
+<link rel="stylesheet" href="./css/matchView.css?v=coach23a" />
+<link rel="stylesheet" href="./css/playingTime.css?v=coach23a" />
+<link rel="stylesheet" href="./css/workspaceNav.css?v=coach23a" />
 <script type="importmap">
 {
   "imports": {
-    "./js/playingTime.js": "./js/playingTime.js?v=20261222-compact1",
-    "./js/app.js": "./js/app.js?v=20261222-compact1",
-    "./js/formations.js": "./js/formations.js?v=20261222-compact1",
-    "./js/games.js": "./js/games.js?v=20261222-compact1",
-    "./js/jerseys.js": "./js/jerseys.js?v=20261222-compact1",
-    "./js/lineup.js": "./js/lineup.js?v=20261222-compact1",
-    "./js/minuteReview.js": "./js/minuteReview.js?v=20261222-compact1",
-    "./js/optimizer.js": "./js/optimizer.js?v=20261222-compact1",
-    "./js/playerProfiles.js": "./js/playerProfiles.js?v=20261222-compact1",
-    "./js/shared.js": "./js/shared.js?v=20261222-compact1",
-    "./js/solveWorker.js": "./js/solveWorker.js?v=20261222-compact1",
-    "./js/subPlan.js": "./js/subPlan.js?v=20261222-compact1",
-    "./js/substitutions.js": "./js/substitutions.js?v=20261222-compact1",
-    "./js/supabase.js": "./js/supabase.js?v=20261222-compact1",
-    "./js/teams.js": "./js/teams.js?v=20261222-compact1",
-    "./js/app.js?v=smart1": "./js/app.js?v=20261222-compact1",
-    "./js/teams.js?v=bench2": "./js/teams.js?v=20261222-compact1",
-    "./js/lineup.js?v=smart1": "./js/lineup.js?v=20261222-compact1",
-    "./js/games.js?v=smart1": "./js/games.js?v=20261222-compact1",
-    "./js/substitutions.js?v=smart1": "./js/substitutions.js?v=20261222-compact1"
+    "./js/playingTime.js": "./js/playingTime.js?v=coach23a",
+    "./js/app.js": "./js/app.js?v=coach23a",
+    "./js/formations.js": "./js/formations.js?v=coach23a",
+    "./js/games.js": "./js/games.js?v=coach23a",
+    "./js/jerseys.js": "./js/jerseys.js?v=coach23a",
+    "./js/lineup.js": "./js/lineup.js?v=coach23a",
+    "./js/minuteReview.js": "./js/minuteReview.js?v=coach23a",
+    "./js/optimizer.js": "./js/optimizer.js?v=coach23a",
+    "./js/playerProfiles.js": "./js/playerProfiles.js?v=coach23a",
+    "./js/shared.js": "./js/shared.js?v=coach23a",
+    "./js/solveWorker.js": "./js/solveWorker.js?v=coach23a",
+    "./js/subPlan.js": "./js/subPlan.js?v=coach23a",
+    "./js/substitutions.js": "./js/substitutions.js?v=coach23a",
+    "./js/supabase.js": "./js/supabase.js?v=coach23a",
+    "./js/teams.js": "./js/teams.js?v=coach23a",
+    "./js/app.js?v=smart1": "./js/app.js?v=coach23a",
+    "./js/teams.js?v=bench2": "./js/teams.js?v=coach23a",
+    "./js/lineup.js?v=smart1": "./js/lineup.js?v=coach23a",
+    "./js/games.js?v=smart1": "./js/games.js?v=coach23a",
+    "./js/substitutions.js?v=smart1": "./js/substitutions.js?v=coach23a"
   }
 }
 </script>
-</head>
+<link rel="stylesheet" href="./css/coach.css?v=coach23a"></head>
 <body>
 <header class="workspace-header">
   <div class="brand-bar">
     <b class="logo"><i>///</i> MATCHBOARD</b>
     <div id="teamPicker" class="team-title"></div>
     <small id="status" role="status"></small>
-    <button class="primary" id="save" hidden>Save changes</button>
+    <button class="primary" id="save" hidden>Save</button>
     <details class="menu account-menu"><summary aria-label="Account" title="Account"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="9" r="3"/><path d="M5 19c1.5-3 4-4.5 7-4.5s5.5 1.5 7 4.5"/></svg></summary><div><span id="account"></span><button id="theme"></button><label class="density-label">Display density<select id="density"><option value="compact">Compact</option><option value="comfortable">Comfortable</option></select></label></div></details>
   </div>
 </header>
@@ -88,7 +88,7 @@
 <script type="module">
 import('./js/app.js').then(function () {
   if (document.getElementById('startup-message')) window.matchboardStartupError(new Error('Homepage did not render.'));
-  import('./js/matchView.js?v=20261222-compact1').then(m => m.installMatchView()).catch(e => console.error('Match view enhancement:', e));
+  import('./js/matchView.js?v=coach23a').then(m => m.installMatchView()).catch(e => console.error('Match view enhancement:', e));
 }).catch(window.matchboardStartupError);
 </script>
 <script nomodule>window.matchboardStartupError(new Error('This browser does not support JavaScript modules.'));</script>
