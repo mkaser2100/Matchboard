@@ -454,6 +454,7 @@ export function renderPlayingTime({ openGame, applyTargets, newGame }) {
               (g.playingTime?.actual ? " · recorded" : "") +
               "</small></button></th>",
           )
+          .reverse() // Display oldest first without changing recency calculations.
           .join("") +
         "<th>Avg min</th><th>Total min</th><th>Play %</th></tr></thead><tbody>" +
         rows
@@ -466,6 +467,7 @@ export function renderPlayingTime({ openGame, applyTargets, newGame }) {
               "</button></th>" +
               r.values
                 .map((v, j) => "<td>" + cell(v, games[j].total) + "</td>")
+                .reverse() // Keep each value aligned with its game header.
                 .join("") +
               "<td>" +
               fmt(r.avg) +
