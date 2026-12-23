@@ -1,0 +1,433 @@
+[hidden] {
+  display: none !important;
+}
+:root {
+  --signal: #ffd176;
+}
+body.light {
+  --signal: #925300;
+}
+body:has(.views) .workspace-header {
+  margin: 0 0 4px;
+}
+body:has(.views) #crumbs {
+  display: none;
+}
+main .heading {
+  gap: 12px;
+  margin: 0;
+}
+main .heading > div {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+main .heading h2 {
+  font-size: 19px;
+  margin: 0;
+}
+main .heading button,
+main .views button,
+.upnext button,
+.planbar button,
+.starts label,
+button[data-bench],
+.sideline button:not(.player) {
+  min-height: 44px;
+}
+main .row.views {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 6px 0 10px;
+  border: 0;
+}
+main .row.views button {
+  background: transparent;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  margin: 0;
+  box-shadow: none;
+  color: var(--ink);
+  padding: 6px;
+}
+main .row.views button[aria-pressed="true"] {
+  background: var(--mint);
+  color: #092032;
+  border-color: transparent;
+}
+.upnext,
+.health,
+.planbar,
+.changes,
+.quickPlan,
+.starts,
+.planner .planner-actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.upnext {
+  justify-content: space-between;
+  padding: 26px;
+  margin: 16px auto 28px;
+  background: linear-gradient(115deg, #19c99f13, transparent), var(--panel);
+}
+.upnext b,
+.changes strong {
+  color: var(--accent);
+}
+.upnext h2 {
+  margin: 12px 0;
+  font-size: 27px;
+}
+.upnext button {
+  margin: 4px;
+}
+.team-games summary,
+#minuteDetails > summary,
+#profiles summary {
+  padding: 13px 0;
+  cursor: pointer;
+  font-weight: 650;
+}
+.team-games summary {
+  margin-top: 20px;
+}
+.starts {
+  border: 0;
+  padding: 12px 0;
+  align-items: stretch;
+}
+.starts label {
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  flex: 1;
+  padding: 14px;
+  color: var(--ink);
+}
+.starts small {
+  display: block;
+  margin-top: 8px;
+}
+.starts label:has(:checked) {
+  border-color: var(--accent);
+  background: #26d6b712;
+}
+.starts input {
+  width: 18px;
+  vertical-align: middle;
+  margin: 0 4px 0 0;
+}
+.starts label:has(:disabled) {
+  opacity: 0.55;
+}
+dialog:has(.starts) {
+  width: min(94vw, 930px);
+}
+dialog:has(.starts) form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+dialog:has(.starts) form > *:not(label) {
+  grid-column: 1/-1;
+  margin: 0;
+}
+dialog:has(.starts) form > button {
+  justify-self: end;
+}
+button[data-bench] {
+  width: 47%;
+  margin: 3px 1%;
+  touch-action: none;
+  position: relative;
+  overflow-wrap: anywhere;
+}
+button[data-bench]:active {
+  z-index: 5;
+  background: var(--mint);
+  color: #072337;
+}
+.player.drop {
+  outline: 2px dashed var(--mint);
+  background: #133b42;
+}
+.nextStep {
+  margin-top: 10px;
+}
+.nextStep button {
+  margin-top: 8px;
+}
+main .layout {
+  margin-top: 8px;
+}
+#matchClock {
+  font-size: clamp(38px, 5vw, 60px);
+  font-variant-numeric: tabular-nums;
+  margin-right: auto;
+}
+#reminder {
+  font-size: 18px;
+  font-weight: 650;
+  color: var(--accent);
+}
+#reminder.due {
+  color: var(--signal);
+}
+.changes {
+  display: grid;
+  grid-template-columns: 1fr 1fr 0.7fr;
+  margin: 14px 0;
+  overflow-wrap: anywhere;
+}
+.changes b:first-child {
+  color: #f47e7e;
+}
+.sideline .row {
+  margin: 10px 0;
+}
+.sideline .player {
+  opacity: 1;
+  cursor: default;
+}
+.quickPlan {
+  align-items: stretch;
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  margin-top: 10px;
+}
+.quickPlan > div {
+  min-width: 0;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  padding: 12px;
+}
+.quickPlan .playing-rules,
+.quickPlan .minute-settings {
+  margin: 0 0 8px;
+  padding: 0;
+  border: 0;
+}
+.quickPlan .prefs {
+  grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr));
+}
+.quickPlan .prefs label {
+  min-width: 0;
+}
+.quickPlan .inline {
+  display: block;
+  margin: 8px 0;
+}
+#profiles > .planner-actions {
+  position: sticky;
+  bottom: -1px;
+  background: var(--panel);
+  z-index: 9;
+  padding: 10px 0;
+  border-top: 1px solid var(--edge);
+  justify-content: flex-end;
+}
+#profiles #problem:empty {
+  display: none;
+}
+#profiles #problem {
+  position: sticky;
+  bottom: 64px;
+  z-index: 8;
+}
+#profiles details {
+  border-top: 1px solid var(--edge);
+}
+.health {
+  padding: 9px 0;
+}
+.health b,
+.health strong {
+  color: var(--signal);
+}
+.halfBreak {
+  border-left: 3px solid var(--accent);
+}
+.planbar {
+  margin-bottom: 6px;
+}
+.planner.inline-plan {
+  padding: 10px;
+}
+.inline-plan #preferences {
+  display: none;
+}
+.inline-plan > .scroll {
+  max-height: 65dvh;
+}
+.inline-plan > .scroll td {
+  padding: 2px;
+}
+.inline-plan > .scroll td button {
+  padding: 4px;
+  min-height: 31px;
+}
+.inline-plan > .scroll table {
+  width: 100%;
+  min-width: 750px;
+}
+.inline-plan > p {
+  margin: 6px 0;
+}
+@media (min-width: 850px) and (orientation: landscape) {
+  main .layout {
+    grid-template-columns: minmax(0, 1fr) minmax(290px, 29%);
+    align-items: start;
+  }
+  main .sideline {
+    grid-template-columns: 1fr 1.14fr;
+  }
+  .sideline aside {
+    grid-area: 1/1;
+  }
+  main .layout #pitch {
+    aspect-ratio: auto;
+    height: clamp(405px, calc(100dvh - 238px), 820px);
+    min-height: 0;
+  }
+  main .sideline #pitch {
+    height: clamp(440px, calc(100dvh - 185px), 820px);
+  }
+  #pitch .player {
+    font-size: clamp(12px, 1.9dvh, 16px);
+  }
+  #pitch .player svg,
+  #pitch .dot {
+    width: clamp(27px, 4.65dvh, 48px);
+  }
+  #pitch .player .role {
+    font-size: 11px;
+  }
+  main .fieldbar {
+    margin: 0 0 6px;
+  }
+}
+@media (max-width: 849px) {
+  .quickPlan {
+    grid-template-columns: 1fr;
+  }
+  main .heading > div {
+    display: block;
+  }
+  .sideline aside {
+    grid-row: 1;
+  }
+  main .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  main .row.views button {
+    font-size: 13px;
+  }
+  .starts {
+    flex-direction: column;
+  }
+  .upnext {
+    padding: 14px;
+  }
+  #profiles > .planner-actions {
+    gap: 5px;
+  }
+  #profiles > .planner-actions button {
+    font-size: 13px;
+    padding: 8px;
+  }
+  .health {
+    font-size: 13px;
+  }
+}
+@media print {
+  .nextStep,
+  .planbar {
+    display: none;
+  }
+}
+.starts label:has(input:checked) {
+  border-color: var(--accent);
+  background: #26d6b712;
+}
+.starts label:has(input:not(:checked)) {
+  background: transparent;
+  border-color: var(--edge);
+}
+.historyFocus {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 15px;
+}
+.historyFocus strong {
+  flex-basis: 100%;
+}
+.pt-next {
+  scroll-margin-top: 90px;
+}
+.nextStep button:disabled {
+  opacity: 0.55;
+}
+.inline-plan .draftActions {
+  margin: 0 0 6px;
+}
+.inline-plan .draftActions:has(#preferences:only-child) {
+  display: none;
+}
+.inline-plan .key {
+  margin: 10px 0;
+}
+@media (min-width: 900px) {
+  .planbar {
+    float: right;
+    margin: 8px 12px;
+  }
+  .inline-plan > .scroll {
+    clear: both;
+  }
+  .inline-plan > .scroll td button {
+    font-size: 14px;
+  }
+  .inline-plan > .scroll td {
+    padding-block: 1px;
+  }
+  .inline-plan > .scroll td button {
+    min-height: 29px;
+  }
+}
+.changes {
+  grid-template-columns: 1fr 1fr 1.6fr;
+  gap: 10px;
+  font-size: 14px;
+}
+#profiles .planner-actions button:first-child {
+  margin-right: auto;
+}
+#profiles > .planner-actions button {
+  min-height: 44px;
+}
+#profiles .quickPlan .inline {
+  margin-block: 5px;
+}
+@media (max-width: 480px) {
+  #profiles > .planner-actions {
+    display: grid;
+    grid-template-columns: auto auto 1fr;
+  }
+  #profiles > .planner-actions button {
+    padding: 5px 7px;
+  }
+}
+.inline-plan .gapLink {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.minute-details li:focus {
+  outline: 2px solid var(--accent);
+  border-radius: 5px;
+}
