@@ -4,6 +4,7 @@ import { clock, positionNumber, roleFor } from "./shared.js";
 import {
   screens,
   statusText,
+  popup,
   options,
   state,
   $,
@@ -47,6 +48,17 @@ export function theme(v) {
 }
 theme(localStorage.theme === "light");
 $("#theme").onclick = () => theme(!document.body.classList.contains("light"));
+const density = $("#density");
+function setDensity(value) {
+  density.value = value === "comfortable" ? value : "compact";
+  document.body.dataset.density = density.value;
+}
+setDensity(localStorage.getItem("matchboard.density"));
+density.onchange = () => {
+  setDensity(density.value);
+  localStorage.setItem("matchboard.density", density.value);
+  density.closest("details").open = false;
+};
 let planGame, teamView, lastTeam, lastGame;
 function clearView(resetFilters = false) {
   teamView = null;
@@ -69,8 +81,8 @@ function openHistoryGame(i) {
   window.scrollTo(0,0);
 }
 function teamNavigation(tab) {
-  return `<div class="team-title">${menu(esc(state.team.name), [["teams","Switch teams"],["kit","Customize jerseys"]])}</div>
-    <div class="team-tabs" role="navigation" aria-label="Team navigation">
+  $("#teamPicker").innerHTML = menu(esc(state.team.name), [["teams","Switch teams"],["kit","Customize jerseys"]]);
+  return `<div class="team-tabs" role="navigation" aria-label="Team navigation">
       ${[["games","Games"],["playingTime","Playing time"],["rosterView","Roster"]].map(([action,label]) =>
         `<button type="button" data-action="${action}" aria-pressed="${tab===action}"${tab===action?' aria-current="page"':''}>${label}</button>`).join("")}
     </div>`;
@@ -109,6 +121,54 @@ function timeline(game) {
       `<button class="${i===state.shiftIndex?'on':''}" aria-pressed="${i===state.shiftIndex}" data-action="shift" data-index="${i}">${clock(x.start)}–${clock(x.end)}</button>` : "").join("");
     return shifts ? `<div><small>${label}</small>${shifts}</div>` : "";
   }).join("");
+}
+function gameDate(game) {
+  const date = new Date(game.date+"T12:00:00");
+  return Number.isFinite(date.getTime()) ? date.toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"}) : game.date;
+}
+function gameRow(game,i) {
+  const stamp = new Date(game.updatedAt || game.createdAt || "");
+  const updated = Number.isFinite(stamp.getTime())
+    ? stamp.toLocaleString("en-US",{month:"short", day:"numeric", year:"numeric", hour:"numeric",minute:"2-digit"})
+    : "Time unavailable";
+  const title = game.opp || "No opponent";
+  const name = gameDate(game) + " · " + title;
+  return `<div class="game-list-row">
+    <button class="game-card" data-action="openGame" data-index="${i}">
+      <span class="game-date">${esc(gameDate(game))}</span>
+      <strong class="game-opponent">${esc(title)}</strong>
+      <span class="game-meta">${game.n}v${game.n} · ${game.total} min</span>
+      <small class="game-edited">Updated ${esc(updated)}</small>
+    </button>
+    <button class="game-more" data-action="gameMenu" data-index="${i}" aria-label="Game options for ${esc(name)}" aria-haspopup="dialog">•••</button>
+  </div>`;
+}
+function gameMenu(i) {
+  const game = state.team.games[i];
+  if (!game) return;
+  const title = esc(game.opp || "Game options");
+  const date = esc(gameDate(game));
+  popup(title, `<p>${date} · ${game.n}v${game.n} · ${game.total} min</p>
+    <div class="game-actions">
+      <button type="button" id="editListed">Edit game details</button>
+      <button type="button" id="copyListed">Duplicate game</button>
+      <details><summary>Full timestamps</summary>
+        <p>Created ${esc(formatGameTimestamp(game.createdAt) || "time unavailable")}</p>
+        <p>Last edited ${esc(formatGameTimestamp(game.updatedAt) || "time unavailable")}</p>
+      </details>
+      <button type="button" class="game-delete" data-action="removeListedGame" data-index="${i}">Delete game</button>
+    </div>`, null);
+  $("#copyListed").onclick = () => { modal.close(); newGame(game); };
+  $("#editListed").onclick = () => {
+    modal.close();
+    popup("Edit game details", `<label>Game date<input required type="date" name="date" value="${esc(game.date)}"></label>
+      <label>Opponent · optional<input name="opp" maxlength="80" value="${esc(game.opp)}"></label>`, "Apply changes", data => {
+        game.date = data.date;
+        game.opp = data.opp.trim();
+        game.updatedAt = new Date().toISOString();
+        change(false);
+      });
+  };
 }
 export function draw() {
   if (lastTeam !== state.team || lastGame !== state.game) {
@@ -152,41 +212,8 @@ export function draw() {
                 gameRecency(b) - gameRecency(a) ||
                 ai - bi,
             )
-            .map(([x, i]) => {
-              const created = formatGameTimestamp(x.createdAt);
-              const updated = formatGameTimestamp(x.updatedAt);
-              const title =
-                esc(x.date) +
-                (x.opp ? " · vs " + esc(x.opp) : "") +
-                " · " +
-                x.n +
-                "v" +
-                x.n +
-                " · " +
-                x.total +
-                " min";
-              const legacy = !created
-                ? " · Saved list position " + (i + 1)
-                : "";
-              return (
-                '<div class="game-list-row"><button class="wide game-card" data-action="openGame" data-index="' +
-                i +
-                '"><span class="game-card-title">' +
-                title +
-                "</span><small>Created " +
-                esc(created || "— unavailable") +
-                esc(legacy) +
-                "</small><small>Last edited " +
-                esc(updated || "— unavailable") +
-                '</small></button><button class="game-delete" data-action="removeListedGame" data-index="' +
-                i +
-                '" aria-label="Delete game plan ' +
-                (i + 1) +
-                '">Delete</button></div>'
-              );
-            })
-            .join("") +
-          '<small class="game-list-note">Same game date: most recently edited first. Plans without timestamps keep their original order.</small>'
+            .map(([game, i]) => gameRow(game,i))
+            .join("")
         : '<p>Your roster is ready. Create a new game to get started.</p>') +
       "</section>";
     return;
@@ -312,6 +339,7 @@ Object.assign(screens, { draw, home:()=>{clearView(true);planGame=null;lastTeam=
 connect();
 
 const actions = {
+  gameMenu,
   addToGame,
   close: () => modal.close(),
   sample,
