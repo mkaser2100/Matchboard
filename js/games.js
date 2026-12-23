@@ -1,3 +1,4 @@
+import { kickoffTime, scheduledDate } from "./schedule.js";
 import {
   clock,
   screens,
@@ -20,7 +21,7 @@ export function newGame(template) {
     template ? "Copy game" : "New game",
     '<label>Game date<input required type=date name=date value="' +
       now.toISOString().slice(0, 10) +
-      '"></label><label>Opponent · optional<input name=opp maxlength=80></label>' +
+      '"></label><label>Start time · optional<input type=time name=startTime></label><label>Opponent · optional<input name=opp maxlength=80></label>' +
       (template
         ? ""
         : "<label>Players per side<select name=n>" +
@@ -68,6 +69,7 @@ export function newGame(template) {
             +d.halves,
             +d.shiftCount,
           );
+      state.game.startTime = kickoffTime(d.startTime);
       if (!template)
         state.game.settings = {
           ...state.team.rotationPreferences?.[state.game.n],
@@ -102,7 +104,7 @@ export function newGame(template) {
           if (g.n === size)
             opts.add(
               new Option(
-                g.date +
+                scheduledDate(g) +
                   " · " +
                   (g.opp || "Game") +
                   " · " +
@@ -142,13 +144,16 @@ export function details() {
   popup(
     "Game details",
     '<label>Date<input type=date required name=date value="' +
-      state.game.date +
+      esc(state.game.date) +
+      '"></label><label>Start time · optional<input type=time name=startTime value="' +
+      esc(kickoffTime(state.game.startTime)) +
       '"></label><label>Opponent · optional<input name=opp maxlength=80 value="' +
       esc(state.game.opp) +
       '"></label><button type=button data-action="removeGame">Delete game</button> ',
     "Save",
     (d) => {
       state.game.date = d.date;
+      state.game.startTime = kickoffTime(d.startTime);
       state.game.opp = d.opp.trim();
       change();
     },
@@ -178,7 +183,9 @@ let deleteNoticeTimer;
 function showDeleteNotice(persisted) {
   clearTimeout(deleteNoticeTimer);
   const feedback = $("#feedback");
-  const message = persisted ? "Game successfully deleted." : "Unsaved game removed.";
+  const message = persisted
+    ? "Game successfully deleted."
+    : "Unsaved game removed.";
   feedback.textContent = message;
   deleteNoticeTimer = setTimeout(() => {
     if (feedback.textContent === message) feedback.textContent = "";
@@ -201,7 +208,7 @@ export async function removeListedGame(index) {
   if (!game) return;
   const timestamp = formatGameTimestamp(game.updatedAt || game.createdAt);
   const description =
-    game.date +
+    scheduledDate(game) +
     (game.opp ? " vs " + game.opp : "") +
     " · " +
     game.n +

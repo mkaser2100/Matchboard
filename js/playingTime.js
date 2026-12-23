@@ -1,3 +1,9 @@
+import {
+  compareSchedule,
+  earlierGame,
+  formatKickoff,
+  scheduledDate,
+} from "./schedule.js";
 import { state, main, esc, popup } from "./shared.js";
 import { change } from "./supabase.js";
 import { model } from "./playerProfiles.js";
@@ -41,10 +47,7 @@ export function gameMinutes(game, mode) {
   );
 }
 function chronological(a, b) {
-  return (
-    String(b.date).localeCompare(String(a.date)) ||
-    String(b.createdAt || "").localeCompare(String(a.createdAt || ""))
-  );
+  return compareSchedule(b, a);
 }
 export function historyGames(
   team,
@@ -108,14 +111,7 @@ export function recommendTargets(team, game, mode = "planned") {
     exclude: game,
     today: game.date < nowDate() ? game.date : nowDate(),
   })
-    .filter(
-      (g) =>
-        g.date < game.date ||
-        (g.date === game.date &&
-          g.createdAt &&
-          game.createdAt &&
-          g.createdAt < game.createdAt),
-    )
+    .filter((g) => earlierGame(g, game))
     .slice(0, 5);
   const maps = history.map((g) => gameMinutes(g, mode));
   const budget = Math.round(game.total * game.n * 2),
@@ -153,7 +149,7 @@ export function recommendTargets(team, game, mode = "planned") {
       i,
       last,
       lastTotal,
-      lastDate: j < 0 ? null : history[j].date,
+      lastDate: j < 0 ? null : scheduledDate(history[j]),
       red: tone(last, lastTotal) === "low",
       redCount: values.filter((v, k) => tone(v, history[k].total) === "low")
         .length,
@@ -210,7 +206,7 @@ function selectOptions(values, selected) {
 }
 function gameTitle(g) {
   return (
-    g.date +
+    scheduledDate(g) +
     (g.opp ? " · " + g.opp : "") +
     " · " +
     g.n +
@@ -318,19 +314,22 @@ export function renderPlayingTime({ openGame, applyTargets, newGame }) {
       target:
         current && current.date >= nowDate() && !current.playingTime?.actual
           ? team.games.indexOf(current)
-          : team.games.findIndex(
-              (g) =>
-                g.date >= nowDate() &&
-                !g.playingTime?.actual &&
-                !g.playingTime?.excluded,
-            ),
+          : (team.games
+              .map((g, i) => ({ g, i }))
+              .filter(
+                ({ g }) =>
+                  g.date >= nowDate() &&
+                  !g.playingTime?.actual &&
+                  !g.playingTime?.excluded,
+              )
+              .sort((a, b) => compareSchedule(a.g, b.g))[0]?.i ?? null),
     };
   }
   const f = filters;
   const candidates = team.games
     .map((g, i) => ({ g, i }))
     .filter(({ g }) => !g.playingTime?.actual && !g.playingTime?.excluded)
-    .sort((a, b) => String(a.g.date).localeCompare(String(b.g.date)));
+    .sort((a, b) => compareSchedule(a.g, b.g));
   if (f.target !== null && !candidates.some(({ i }) => i === f.target))
     f.target = candidates.find(({ g }) => g.date >= nowDate())?.i ?? null;
   const target = team.games[f.target];
@@ -441,6 +440,9 @@ export function renderPlayingTime({ openGame, applyTargets, newGame }) {
               i +
               '">' +
               esc(g.date) +
+              (formatKickoff(g)
+                ? "<small>" + esc(formatKickoff(g)) + "</small>"
+                : "") +
               "<small>" +
               esc(g.opp || "No opponent") +
               " · " +
@@ -511,7 +513,9 @@ export function renderPlayingTime({ openGame, applyTargets, newGame }) {
         " player-minutes. " +
         (rec.historyCount === 0
           ? "No earlier eligible games. Choose a later game to use earlier minutes. "
-          : "Based on " + rec.historyCount + (rec.historyCount === 1 ? " earlier game. " : " earlier games. ")) +
+          : "Based on " +
+            rec.historyCount +
+            (rec.historyCount === 1 ? " earlier game. " : " earlier games. ")) +
         (rec.shortfalls
           ? rec.shortfalls +
             " red player(s) cannot reach yellow without reducing another player below yellow. "

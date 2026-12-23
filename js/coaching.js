@@ -1,25 +1,25 @@
+import {
+  compareSchedule,
+  earlierGame,
+  formatKickoff,
+  scheduledDate,
+} from "./schedule.js";
 import { state, esc, copy, main, positionNumber, popup } from "./shared.js";
 import { historyGames, historyRows } from "./playingTime.js";
 import { change } from "./supabase.js";
 export const complete = (g) => g.shifts[0].slots.every((p) => p.id >= 0);
-export function gamesHome(team, row, recency) {
+export function gamesHome(team, row) {
   const d = new Date();
   d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
   const today = d.toISOString().slice(0, 10);
   const items = team.games
     .map((g, i) => ({ g, i }))
-    .sort(
-      (a, b) => a.g.date.localeCompare(b.g.date) || recency(b.g) - recency(a.g),
-    );
+    .sort((a, b) => compareSchedule(a.g, b.g));
   const upcoming = items.filter(
     ({ g }) =>
       (g.date >= today || (g.live && !g.live.done)) && !g.playingTime?.actual,
   );
-  const past = items
-    .filter((x) => !upcoming.includes(x))
-    .sort(
-      (a, b) => b.g.date.localeCompare(a.g.date) || recency(b.g) - recency(a.g),
-    );
+  const past = items.filter((x) => !upcoming.includes(x));
   const next = upcoming.find((x) => x.g.live && !x.g.live.done) || upcoming[0];
   const list = (xs) => xs.map(({ g, i }) => row(g, i)).join("");
   let hero = "";
@@ -38,7 +38,7 @@ export function gamesHome(team, row, recency) {
             return Number.isFinite(target) && Math.abs(total - target) > 0.001;
           }).length
         : 0;
-    hero = `<section class="upnext"><div><b>${g.live ? "IN PROGRESS" : "UP NEXT"} &nbsp; / &nbsp; ${esc(g.date)}</b><h2>${g.opp ? "vs. " + esc(g.opp) : "Game plan"}</h2>
+    hero = `<section class="upnext"><div><b>${g.live ? "IN PROGRESS" : "UP NEXT"} &nbsp; / &nbsp; ${esc(scheduledDate(g))}${formatKickoff(g) ? "" : " · Time TBD"}</b><h2>${g.opp ? "vs. " + esc(g.opp) : "Game plan"}</h2>
  <p>${g.n}v${g.n} · ${esc(g.shifts[0].f)} · ${g.total} min · ${g.names.length} available</p>
  <small>${count}/${g.n} starters · ${g.live ? "In progress" : g.unplanned ? "Sub plan needed" : gaps ? gaps + " targets to review" : "Sub plan available"} · Updated ${esc(g.updatedAt || g.createdAt ? new Date(g.updatedAt || g.createdAt).toLocaleString() : "time unavailable")}</small></div>
  <div><button class=primary data-action=openGame data-index=${i}>Continue planning →</button><button data-action=kickoff data-index=${i}>Game day</button><button data-action=gameMenu data-index=${i} aria-label="Game options">•••</button></div></section>`;
@@ -74,9 +74,11 @@ export function prepare(g, mode, previous) {
       const games = historyGames(team, {
         format: g.n,
         mode: "actual",
-        limit: 5,
+        limit: Infinity,
         today: g.date,
-      });
+      })
+        .filter((old) => earlierGame(old, g))
+        .slice(0, 5);
       const share = new Map(
         historyRows(team, games, "actual").map((r) => [
           r.name,

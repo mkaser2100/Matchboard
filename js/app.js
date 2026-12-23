@@ -1,3 +1,4 @@
+import { kickoffTime, scheduledDate, formatKickoff } from "./schedule.js";
 import { gamesHome, complete, syncOpening, bindBench } from "./coaching.js";
 import { gameDay } from "./gameDay.js";
 import { hasDraft } from "./subPlan.js";
@@ -45,7 +46,6 @@ import {
   removeListedGame,
   openGame,
   formatGameTimestamp,
-  gameRecency,
 } from "./games.js?v=smart1";
 import { kit, shirt } from "./jerseys.js";
 import { minutes, plan } from "./substitutions.js?v=smart1";
@@ -118,7 +118,7 @@ function renderRoster() {
   const key = (name) => String(name).trim().toLowerCase();
   const included = new Set((game?.names || []).map(key));
   const gameInfo = game
-    ? `<small>${esc(game.date)} · ${game.n}v${game.n}${game.opp ? " · vs " + esc(game.opp) : ""}</small>`
+    ? `<small>${esc(scheduledDate(game))} · ${game.n}v${game.n}${game.opp ? " · vs " + esc(game.opp) : ""}</small>`
     : "";
   const savedRole = (name) => {
     if (!game) return "";
@@ -189,10 +189,11 @@ function gameRow(game, i) {
       })
     : "Time unavailable";
   const title = game.opp || "No opponent";
-  const name = gameDate(game) + " · " + title;
+  const time = formatKickoff(game);
+  const name = gameDate(game) + " · " + (time || "Time TBD") + " · " + title;
   return `<div class="game-list-row">
     <button class="game-card" data-action="openGame" data-index="${i}">
-      <span class="game-date">${esc(gameDate(game))}</span>
+      <span class="game-date">${esc(gameDate(game))}<small class="kickoff-time">${esc(time || "Time TBD")}</small></span>
       <strong class="game-opponent">${esc(title)}</strong>
       <span class="game-meta">${game.n}v${game.n} · ${game.total} min</span>
       <small class="game-edited">Updated ${esc(updated)}</small>
@@ -204,7 +205,9 @@ function gameMenu(i) {
   const game = state.team.games[i];
   if (!game) return;
   const title = esc(game.opp || "Game options");
-  const date = esc(gameDate(game));
+  const date = esc(
+    gameDate(game) + " · " + (formatKickoff(game) || "Time TBD"),
+  );
   popup(
     title,
     `<p>${date} · ${game.n}v${game.n} · ${game.total} min</p>
@@ -228,10 +231,12 @@ function gameMenu(i) {
     popup(
       "Edit game details",
       `<label>Game date<input required type="date" name="date" value="${esc(game.date)}"></label>
+      <label>Start time · optional<input type="time" name="startTime" value="${esc(kickoffTime(game.startTime))}"></label>
       <label>Opponent · optional<input name="opp" maxlength="80" value="${esc(game.opp)}"></label>`,
       "Apply changes",
       (data) => {
         game.date = data.date;
+        game.startTime = kickoffTime(data.startTime);
         game.opp = data.opp.trim();
         game.updatedAt = new Date().toISOString();
         change(false);
@@ -273,7 +278,7 @@ export function draw() {
     return;
   }
   if (!state.game || teamView === "games") {
-    main.innerHTML = gamesHome(state.team, gameRow, gameRecency);
+    main.innerHTML = gamesHome(state.team, gameRow);
     if (state.game?.live && !state.game.live.done)
       main.querySelector(".upnext")?.classList.add("inProgress");
     return;
@@ -284,7 +289,7 @@ export function draw() {
     a = day && state.game.live ? state.game.live.current.slots : s.slots;
   const g = state.game;
   main.innerHTML = `<div class="row heading"><button data-action=games>‹ Games</button><div><h2>${g.opp ? "vs " + esc(g.opp) : "Game plan"}</h2>
-    <small>${esc(g.date)} · ${g.n}v${g.n} · ${g.total} min · ${g.names.length} available</small></div>
+    <small>${esc(scheduledDate(g))} · ${g.n}v${g.n} · ${g.total} min · ${g.names.length} available</small></div>
     ${menu("•••", [
       ["newGame", "+ New game"],
       ["details", "Edit game details"],
