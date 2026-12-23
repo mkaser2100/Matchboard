@@ -253,3 +253,6 @@ body[data-density=compact] .game-card {min-height:56px;padding:6px 8px}
   .brand-bar #teamPicker {flex:0 1 auto}
   .brand-bar #status {max-width:24%;overflow-wrap:anywhere}
 }
+
+/* Match kickoff is separate from the last-edited timestamp. */
+.kickoff-time {display:block; font-size:0.9em; margin-top:3px; color:var(--ink)}
