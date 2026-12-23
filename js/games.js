@@ -173,6 +173,24 @@ export function gameRecency(game) {
   const value = Date.parse(game.updatedAt || game.createdAt || "");
   return Number.isFinite(value) ? value : -Infinity;
 }
+// Only deletion confirmations expire; errors and later status messages stay visible.
+let deleteNoticeTimer;
+function showDeleteNotice(persisted) {
+  clearTimeout(deleteNoticeTimer);
+  const feedback = $("#feedback");
+  const message = persisted ? "Game successfully deleted." : "Unsaved game removed.";
+  feedback.textContent = message;
+  deleteNoticeTimer = setTimeout(() => {
+    if (feedback.textContent === message) feedback.textContent = "";
+    const status = $("#status").textContent;
+    if (
+      status === "Game successfully deleted" ||
+      status === "Game deleted · unsaved changes remain"
+    ) {
+      statusText(state.dirty ? "Unsaved changes" : "Saved");
+    }
+  }, 5000);
+}
 export function removeGame() {
   removeListedGame(state.team?.games.indexOf(state.game));
 }
@@ -234,9 +252,7 @@ export async function removeListedGame(index) {
         : "Game successfully deleted",
     );
   }
-  $("#feedback").textContent = persisted
-    ? "Game successfully deleted."
-    : "Unsaved game removed.";
+  showDeleteNotice(persisted);
 }
 export function openGame(i) {
   state.game = state.team.games[i];
