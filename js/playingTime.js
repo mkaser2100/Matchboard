@@ -62,7 +62,7 @@ export function historyGames(
         g !== exclude &&
         (mode === "actual" || !g.unplanned) &&
         !g.playingTime?.excluded &&
-        g.date <= today &&
+        (mode === "planned" || g.date <= today) &&
         (format === "all" || Number(g.n) === Number(format)) &&
         (mode !== "actual" || Array.isArray(g.playingTime?.actual)),
     )
@@ -337,7 +337,8 @@ export function renderPlayingTime({ openGame, applyTargets, newGame }) {
   const games = historyGames(team, {
     ...f,
     limit: Number(f.limit),
-    exclude: target && !target.playingTime?.actual ? target : null,
+    // The overview includes the plan being edited. Recommendations filter separately.
+    exclude: null,
   });
   const rows = historyRows(team, games, f.mode);
   const rec = target ? recommendTargets(team, target, f.mode) : null;
@@ -429,8 +430,8 @@ export function renderPlayingTime({ openGame, applyTargets, newGame }) {
     '<p class="pt-note">' +
     (f.mode === "actual"
       ? "Only coach-recorded actual minutes are shown."
-      : "These are planned minutes, including past and today’s plans. Record actual minutes to track what happened on the field.") +
-    " Colors show the share of each match played. Need more time counts players below 62.5% in their last available game. Per-player averages exclude unavailable players; the selected planning game is omitted from history.</p>" +
+      : "Planned minutes include upcoming games with applied plans. Targets use only games before the selected match.") +
+    " Colors show the share of each match played. Need more time counts players below 62.5% in their last available game. Averages exclude unavailable players.</p>" +
     (games.length
       ? '<div class="pt-scroll" tabindex="0" aria-label="Playing time history"><table><thead><tr><th>Player</th>' +
         games
@@ -449,6 +450,7 @@ export function renderPlayingTime({ openGame, applyTargets, newGame }) {
               "<br>" +
               fmt(g.total) +
               " min" +
+              (g.date > nowDate() ? " · upcoming" : "") +
               (g.playingTime?.actual ? " · recorded" : "") +
               "</small></button></th>",
           )
@@ -481,7 +483,7 @@ export function renderPlayingTime({ openGame, applyTargets, newGame }) {
         " match these filters. " +
         (f.mode === "actual"
           ? "Use Manage history to record minutes."
-          : "Create a game or change the filters.") +
+          : "Apply a sub plan or copy starters to later shifts. Check Format and Manage history for excluded games.") +
         "</div>") +
     '<div class="pt-next"><div class="pt-heading"><div><h3>Next-game targets</h3><small>Use recent history to help players who received fewer minutes.</small></div><button id="ptNewGame">+ New game</button></div><label>Game to plan<select id="ptTarget">' +
     selectOptions(
@@ -506,8 +508,8 @@ export function renderPlayingTime({ openGame, applyTargets, newGame }) {
         fmt(rec.budget) +
         " player-minutes. " +
         (rec.historyCount === 0
-          ? "No earlier eligible history is available. "
-          : "") +
+          ? "No earlier eligible games. Choose a later game to use earlier minutes. "
+          : "Based on " + rec.historyCount + (rec.historyCount === 1 ? " earlier game. " : " earlier games. ")) +
         (rec.shortfalls
           ? rec.shortfalls +
             " red player(s) cannot reach yellow without reducing another player below yellow. "
