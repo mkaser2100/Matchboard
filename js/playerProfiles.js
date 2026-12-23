@@ -1,4 +1,12 @@
-import { clock, state, positionNumber, roleFor, esc, modal, $ } from "./shared.js";
+import {
+  clock,
+  state,
+  positionNumber,
+  roleFor,
+  esc,
+  modal,
+  $,
+} from "./shared.js";
 import { change } from "./supabase.js";
 import {
   kind,
@@ -46,7 +54,7 @@ export function model(from = 0) {
       gk: suggested === 1,
       target: 0,
       ...saved,
-      dev: g.trials?.[key] || 0,
+      dev: g.settings?.development === false ? 0 : g.trials?.[key] || 0,
     };
   });
   return {
@@ -206,10 +214,11 @@ export function profileForm(build) {
             .map(
               (k) =>
                 "<td>" +
-                choice(k, p[k], [
-                  0,
-                  ...roles.filter((r) => r !== 1 || k === "main"),
-                ]) +
+                choice(
+                  k,
+                  k === "dev" ? state.game.trials?.[p.key] || 0 : p[k],
+                  [0, ...roles.filter((r) => r !== 1 || k === "main")],
+                ) +
                 "</td>",
             )
             .join("") +
@@ -237,7 +246,9 @@ export function profileForm(build) {
       ) +
       check(
         "requireBothHalves",
-        count === 1 ? "Require playing time for every player" : "Require playing time in both halves",
+        count === 1
+          ? "Require playing time for every player"
+          : "Require playing time in both halves",
         C.requireBothHalves,
       ) +
       '<div class="prefs"><label id="restLabel">Maximum consecutive rests' +
@@ -269,6 +280,16 @@ export function profileForm(build) {
       "</details>" +
       check("start", "Preserve opening lineup", C.start) +
       check(
+        "favorPrimary",
+        "Prioritize primary positions",
+        C.favorPrimary !== false,
+      ) +
+      check(
+        "development",
+        "Include development opportunities",
+        C.development !== false,
+      ) +
+      check(
         "rememberRoles",
         "Reuse roles and targets for future " + n + "v" + n + " games",
         C.rememberRoles !== false,
@@ -276,6 +297,79 @@ export function profileForm(build) {
       '<small>GK minutes count toward totals. In Halves, leave the second goalie blank for a full half. To split, choose two different GK-eligible players and a switch time. The opening keeper must match a preserved lineup. Generating previews changes before you apply them.</small><div id=problem role=alert></div><div class="planner-actions"><div><button class=primary value=build>Preview plan</button><small>Generate a recommended substitution plan.</small></div><div><button value=save>Apply settings</button><small>Keep your settings without changing the lineup.</small></div><div><button type=button id=viewGrid>View shifts & locks</button><small>Review and edit the latest preview, or current lineup if no preview exists.</small></div></div><small>Use Save on the main screen to save changes to your account.</small></form>',
   );
   const form = $("#profiles");
+  const live = state.game.live;
+  const minShift = live && !live.done ? Math.min(live.index + 2, S.length) : 1;
+  if (live && !live.done)
+    form.insertAdjacentHTML(
+      "afterbegin",
+      "<p>Replanning keeps the current and earlier shifts fixed. Minute targets use planned shift lengths. Game Day records actual changes separately.</p>",
+    );
+  const from = form.querySelector("[aria-label=from]");
+  for (const opt of from.options) opt.disabled = Number(opt.value) < minShift;
+  from.value = String(minShift);
+  const fold = (node, title, open = false) => {
+    const d = document.createElement("details");
+    d.innerHTML = "<summary>" + title + "</summary>";
+    node.before(d);
+    d.append(node);
+    d.open = open;
+    return d;
+  };
+  const rolesPanel = fold(
+    form.querySelector(".scroll"),
+    "Player positions and minute targets",
+    P.some((p) => !p.main),
+  );
+
+  rolesPanel
+    .querySelector(".scroll")
+    .before(
+      [...form.children].find(
+        (e) => e.matches("p") && e.textContent.startsWith("Review suggested"),
+      ),
+    );
+  form.querySelectorAll("details")[1].querySelector("summary").textContent =
+    "Advanced rotation rules";
+  const actions = form.querySelector(".planner-actions");
+  actions.innerHTML =
+    "<button type=button id=viewGrid>Edit shifts</button><button value=save>Keep settings & close</button><button value=build class=primary>Generate plan →</button>";
+
+  form.prepend(
+    Object.assign(document.createElement("strong"), {
+      textContent:
+        P.length + " available · " + n + " positions · " + S.length + " shifts",
+    }),
+  );
+  form.addEventListener(
+    "invalid",
+    (e) => {
+      if (rolesPanel.contains(e.target)) rolesPanel.open = true;
+    },
+    true,
+  );
+  const formBody = document.createElement("div");
+  formBody.className = "quickPlan";
+  const left = document.createElement("div"),
+    right = document.createElement("div");
+  formBody.append(left, right);
+  left.append(
+    form.querySelector(".minute-settings"),
+    form.querySelector(".prefs"),
+  );
+  for (const key of halves) left.append($("#" + key + "Group"));
+  right.append(
+    form.querySelector(".playing-rules"),
+    $("#start").closest("label"),
+    $("#favorPrimary").closest("label"),
+    $("#development").closest("label"),
+    $("#rememberRoles").closest("label"),
+  );
+  form.querySelector("#budget").before(formBody);
+
+  form.onkeydown = (e) => {
+    if (e.key === "Enter" && e.target.type === "number") e.preventDefault();
+  };
+
   const val = (k) => form.querySelector('[aria-label="' + k + '"]').value;
   const rows = [...form.querySelectorAll("tbody tr")];
   const budget = () => {
@@ -311,7 +405,11 @@ export function profileForm(build) {
       limit +
       " consecutive bench shift" +
       (limit === 1 ? "" : "s") +
-      (r.requireBothHalves ? (count === 1 ? " · everyone plays" : " · everyone plays in both halves") : "") +
+      (r.requireBothHalves
+        ? count === 1
+          ? " · everyone plays"
+          : " · everyone plays in both halves"
+        : "") +
       ". Substitution goal: " +
       goal +
       " per change (" +
@@ -394,7 +492,24 @@ export function profileForm(build) {
     budget();
   };
   form.onchange = budget;
+  form.addEventListener("input", () => (form.dataset.edited = "1"));
+  const cancel = document.createElement("button");
+  cancel.type = "button";
+  cancel.textContent = "Cancel";
+  cancel.onclick = () => modal.close();
+  actions.prepend(cancel);
+  form.querySelector("[value=save]").hidden = true;
+  form.querySelector("[value=save]").style.display = "none";
+  form.lastElementChild.textContent =
+    "Closing keeps valid settings in this game. Cancel discards edits. Save syncs changes to your account.";
+  modal
+    .querySelector("[data-action=close]")
+    .setAttribute("aria-label", "Keep settings and close");
+
   function commit(action) {
+    if (action === "build" && live && !live.done && live.index >= S.length - 1)
+      throw Error("Already in the final shift.");
+
     const profiles = {},
       trials = {};
     for (const [i, row] of rows.entries()) {
@@ -428,7 +543,8 @@ export function profileForm(build) {
           " minutes before previewing.",
       );
     settings.firstGK = settings.keeper === "Flexible" ? -1 : +val("firstGK");
-    settings.secondGK = settings.keeper === "Halves" && count === 2 ? +val("secondGK") : -1;
+    settings.secondGK =
+      settings.keeper === "Halves" && count === 2 ? +val("secondGK") : -1;
     for (const key of halves) {
       if (settings.keeper !== "Halves" || !$("#" + key + "ReliefLabel"))
         continue;
@@ -463,6 +579,8 @@ export function profileForm(build) {
     ])
       settings[k] = $("#" + k).checked;
     settings.rememberRoles = $("#rememberRoles").checked;
+    settings.favorPrimary = $("#favorPrimary").checked;
+    settings.development = $("#development").checked;
     Object.assign(state.game, { profiles, trials, settings });
     state.team.rotationPreferences = {
       ...state.team.rotationPreferences,
@@ -477,6 +595,7 @@ export function profileForm(build) {
     };
     if ($("#rememberRoles").checked)
       state.team.profiles = { ...state.team.profiles, ...profiles };
+    delete form.dataset.edited;
     change();
     if (action === "save") modal.close();
     else build(action === "grid" ? null : model(+val("from") - 1));
@@ -485,7 +604,9 @@ export function profileForm(build) {
     try {
       commit(action);
     } catch (e) {
+      rolesPanel.open = true;
       $("#problem").textContent = e.message;
+      $("#problem").scrollIntoView({ block: "center" });
     }
   }
   $("#viewGrid").onclick = () => {

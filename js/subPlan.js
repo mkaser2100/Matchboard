@@ -1,4 +1,4 @@
-import { clock, state, modal, $, esc, roleFor } from "./shared.js";
+import { screens, clock, state, modal, $, esc, roleFor } from "./shared.js";
 import { model, panel, profileForm } from "./playerProfiles.js";
 import {
   kind,
@@ -12,8 +12,10 @@ import { change } from "./supabase.js";
 let worker;
 let draft = null;
 const signature = () => JSON.stringify(model());
+export const hasDraft = () => !!activeDraft();
 function activeDraft() {
-  if (draft && (draft.game !== state.game || draft.base !== signature())) draft = null;
+  if (!draft || draft.game !== state.game) return null;
+  if (draft.base !== signature()) draft = null;
   return draft;
 }
 
@@ -25,9 +27,18 @@ modal.addEventListener("close", () => {
 export function setup() {
   profileForm(generate);
 }
+function showGrid() {
+  modal.close();
+  document.querySelector('[data-action="subTab"]')?.click();
+}
 function generate(m) {
-  if (!m) return matrix();
-  const game = state.game, base = signature();
+  if (!m) {
+    modal.close();
+    screens.grid();
+    return;
+  }
+  const game = state.game,
+    base = signature();
   const box = $("#problem");
   const error = (msg) => {
     worker?.terminate();
@@ -39,12 +50,9 @@ function generate(m) {
       ?.querySelectorAll("input,select,button")
       .forEach((el) => (el.disabled = false));
   };
-  worker = new Worker(
-    new URL("./solveWorker.js?v=20261222-preview1", import.meta.url),
-    {
-      type: "module",
-    },
-  );
+  worker = new Worker(new URL("./solveWorker.js?v=coach23a", import.meta.url), {
+    type: "module",
+  });
   worker.onerror = () =>
     error(
       "Planner unavailable. Check the worker and HiGHS files in your deployment.",
@@ -53,9 +61,10 @@ function generate(m) {
     if (data.error) return error(data.error);
     worker.terminate();
     worker = null;
-    if (state.game !== game || signature() !== base) return error("Game changed. Generate a new preview.");
+    if (state.game !== game || signature() !== base)
+      return error("Game changed. Generate a new preview.");
     draft = { game, base, rows: data.rows, model: structuredClone(m) };
-    matrix();
+    showGrid();
   };
   box.textContent = "Planning all shifts…";
   $("#profiles")
@@ -64,6 +73,7 @@ function generate(m) {
   worker.postMessage(m);
 }
 function apply(rows) {
+  state.game.unplanned = false;
   const shifts = state.game.shifts;
   for (const [t, ids] of rows.entries()) {
     const slots = shifts[t].slots;
@@ -151,7 +161,10 @@ export function review(m, rows) {
 }
 export function matrix(proposed = null, m = model(), container = null) {
   const pending = activeDraft();
-  if (pending) { proposed = pending.rows; m = pending.model; }
+  if (pending) {
+    proposed = pending.rows;
+    m = pending.model;
+  }
   const root = container || modal;
   const query = (selector) => root.querySelector(selector);
   const rows = proposed || m.shifts.map((s) => s.ids);
@@ -307,10 +320,10 @@ export function matrix(proposed = null, m = model(), container = null) {
       (proposed
         ? "<button id=applyPlan class=primary " +
           (errors.length ? "disabled" : "") +
-          ">Apply plan</button><button id=discardPlan>Discard preview</button>"
+          ">Use this plan</button><button id=discardPlan>Discard draft</button>"
         : "") +
       "</div>" +
-      "<p>Tap a cell to edit or lock it. Tap a shift time to lock the whole shift. Times show minutes from kickoff.</p>" +
+      "<small>Tap a cell to edit or a time to lock a shift. </small>" +
       "<small>Mandatory: maximum " +
       limit +
       " consecutive rest" +
@@ -331,7 +344,11 @@ export function matrix(proposed = null, m = model(), container = null) {
         )
         .join("") +
       "</div>" +
-      summary +
+      `<div class=health><strong>${proposed ? "Draft · not applied" : "Current plan"}</strong>
+      <button type=button id=showGaps>${missed.length} target gaps</button>
+      <span>${hard.length ? hard.length + " rule conflicts" : "Mandatory rules met"}</span>
+      <span>${m.players.filter((p, i) => p.dev && rows.some((ids, t) => getRole(S[t], ids, i) === p.dev)).length} / ${m.players.filter((p) => p.dev).length} development goals</span>
+      ${major.length ? "<b>" + major.map((p) => esc(p.name) + " " + signedMin(p.delta) + " min").join(" · ") + "</b>" : ""}</div>` +
       "<div class=scroll><table><thead><tr><th>Player</th>" +
       S.map(
         (s, t) =>
@@ -394,6 +411,13 @@ export function matrix(proposed = null, m = model(), container = null) {
         )
         .join("") +
       "</tbody></table></div>" +
+      "<details id=minuteDetails><summary>Playing time review · " +
+      esc(m.settings.mode) +
+      " · " +
+      missed.length +
+      " differences</summary>" +
+      summary +
+      "</details>" +
       "<div role=alert id=gridError>" +
       (errors.length ? "<strong>Mandatory rule conflicts</strong><br>" : "") +
       errors.map(esc).join("<br>") +
@@ -402,19 +426,70 @@ export function matrix(proposed = null, m = model(), container = null) {
         ? "<p>Review these preferences</p>" + notes.map(esc).join("<br>")
         : "") +
       (proposed
-        ? "<p>Unapplied preview · shared with View shifts &amp; locks. Close to keep reviewing later, or discard explicitly. Apply commits assignments and locks; Save changes persists them to your account.</p>"
+        ? "<p>Draft only. Use this plan to replace your shifts, then Save to sync.</p>"
         : ""),
   );
+  if (container) {
+    const actions = container.firstElementChild;
+    actions.classList.add("draftActions");
+    if (proposed)
+      actions.insertAdjacentHTML(
+        "beforeend",
+        "<small>Use this plan, then Save to sync.</small>",
+      );
+    const detail = query("#minuteDetails");
+    detail.before(query(".key"));
+  }
+  query(".scroll tbody")
+    .querySelectorAll("tr")
+    .forEach((tr, i) => {
+      const delta = tr.querySelector(".minute-delta");
+      if (!delta || Math.abs(comparison[i].delta) < 0.001) return;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "gapLink";
+      button.setAttribute(
+        "aria-label",
+        "Review minutes for " + m.players[i].name,
+      );
+      delta.replaceWith(button);
+      button.append(delta);
+      button.onclick = () => {
+        query("#showGaps").click();
+        const entry = [...root.querySelectorAll(".minute-details li")].find(
+          (el) => el.querySelector("b")?.textContent === m.players[i].name,
+        );
+        if (entry) {
+          entry.scrollIntoView({ block: "center" });
+          entry.tabIndex = -1;
+          entry.focus({ preventScroll: true });
+        }
+      };
+    });
+  const mid = S.findIndex((s) => s.start >= m.total / 2);
+  if (mid > 0 && m.settings.halves !== 1)
+    query(".scroll table")
+      .querySelectorAll("tr")
+      .forEach((tr) => tr.children[mid + 1]?.classList.add("halfBreak"));
+  query("#showGaps").onclick = () => {
+    const details = query("#minuteDetails");
+    details.open = true;
+    details.querySelectorAll("details").forEach((d) => (d.open = true));
+    details.scrollIntoView({ block: "center" });
+  };
   query("#preferences").onclick = container
     ? () => $('[data-action="rotate"]').click()
     : setup;
   if (proposed) {
     query("#discardPlan").onclick = () => {
       draft = null;
-      matrix(null, model(), container);
+
+      if (!container) matrix(null, model(), container);
+      else document.querySelector("[data-action=lineup]").click();
     };
     query("#applyPlan").onclick = () => {
-      if (!pending || activeDraft() !== pending) return matrix(null, model(), container);
+      if (!pending || activeDraft() !== pending)
+        return matrix(null, model(), container);
       if (hardIssues(m, rows).length) return;
       for (const [t, s] of m.shifts.entries()) {
         state.game.shifts[t].locked = s.locked;
@@ -423,7 +498,7 @@ export function matrix(proposed = null, m = model(), container = null) {
       draft = null;
       apply(rows);
       if (modal.open) modal.close();
-      if (container) matrix(null, model(), container);
+      if (container) window.scrollTo(0, 0);
     };
   }
   function rerender() {
@@ -496,7 +571,8 @@ export function matrix(proposed = null, m = model(), container = null) {
                 " " +
                 esc(roleFor(s.roles[old], state.game.shifts[t]))) +
             "</p>" +
-            (!s.locked && !(proposed && (t < m.settings.from || (!t && m.settings.start)))
+            (!s.locked &&
+            !(proposed && (t < m.settings.from || (!t && m.settings.start)))
               ? "<button id=lockCell>" +
                 (locked ? "Unlock" : "Lock") +
                 " assignment</button>"
@@ -526,7 +602,10 @@ export function matrix(proposed = null, m = model(), container = null) {
           modal.querySelector("#lockCell").onclick = () => {
             s.locks = locked ? s.locks.filter((x) => x !== i) : [...s.locks, i];
             if (proposed) s.ids = [...rows[t]];
-            else { state.game.shifts[t].locks = s.locks; change(); }
+            else {
+              state.game.shifts[t].locks = s.locks;
+              change();
+            }
             rerender();
           };
         if (modal.querySelector("#swapGo"))

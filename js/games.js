@@ -1,5 +1,17 @@
-import { clock, screens, copy, popup, options, state, modal, esc, $, statusText } from "./shared.js";
+import {
+  clock,
+  screens,
+  copy,
+  popup,
+  options,
+  state,
+  modal,
+  esc,
+  $,
+  statusText,
+} from "./shared.js";
 import { change, deleteSavedGame } from "./supabase.js";
+import { prepare } from "./coaching.js";
 import { build } from "./lineup.js";
 export function newGame(template) {
   let now = new Date();
@@ -13,7 +25,9 @@ export function newGame(template) {
         ? ""
         : "<label>Players per side<select name=n>" +
           options([5, 7, 9, 11], 9) +
-          "</select></label><label>Number of halves<select name=halves>" + options([1, 2], 2) + "</select></label><div class=row><label>Game minutes<input type=number name=total required min=1 max=180 value=60></label><label id=shiftCountLabel>Shifts per half<input type=number name=shiftCount required min=1 max=12 step=1 value=4></label></div><p><span id=shiftPreview></span> Exclude halftime.</p><details><summary>Available players</summary>" +
+          "</select></label><label>Number of halves<select name=halves>" +
+          options([1, 2], 2) +
+          "</select></label><div class=row><label>Game minutes<input type=number name=total required min=1 max=180 value=60></label><label id=shiftCountLabel>Shifts per half<input type=number name=shiftCount required min=1 max=12 step=1 value=4></label></div><p><span id=shiftPreview></span> Exclude halftime.</p><details><summary>Available players</summary>" +
           state.team.roster
             .map(
               (x, i) =>
@@ -24,24 +38,43 @@ export function newGame(template) {
                 "</label>",
             )
             .join("") +
-          "</details>"),
+          `</details><fieldset class=starts><legend>Choose your starting lineup</legend>
+ <label><input type=radio name=opening value=smart> <b>Smart lineup</b><small>Saved roles and recent recorded minutes. Uncovered roles stay open.</small></label>
+ <label><input type=radio name=opening value=previous> <b>Previous lineup</b><small>Copy available starters and formation.</small><select name=source></select></label>
+ <label><input type=radio name=opening value=empty checked> <b>Start from scratch</b><small>Everyone starts on the bench.</small></label></fieldset>`),
     "Create lineup",
     (d) => {
       let names = state.team.roster.filter((x, i) => d["p" + i]);
-      if (!template && (names.length < +d.n || !Number.isInteger(+d.shiftCount) || +d.shiftCount < 1 || +d.shiftCount > 12 || +d.total * 60 / +d.halves < +d.shiftCount)) {
-        alert(
-          "Select enough players and a valid shift count (1–12).",
-        );
+      if (
+        !template &&
+        (names.length < +d.n ||
+          !Number.isInteger(+d.shiftCount) ||
+          +d.shiftCount < 1 ||
+          +d.shiftCount > 12 ||
+          (+d.total * 60) / +d.halves < +d.shiftCount)
+      ) {
+        alert("Select enough players and a valid shift count (1–12).");
         return false;
       }
       state.game = template
         ? { ...copy(template), date: d.date, opp: d.opp }
-        : build(d.date, d.opp.trim(), +d.n, +d.total, +d.total / +d.halves / +d.shiftCount, names, +d.halves, +d.shiftCount);
+        : build(
+            d.date,
+            d.opp.trim(),
+            +d.n,
+            +d.total,
+            +d.total / +d.halves / +d.shiftCount,
+            names,
+            +d.halves,
+            +d.shiftCount,
+          );
       if (!template)
         state.game.settings = {
           ...state.team.rotationPreferences?.[state.game.n],
         };
+      if (!template) prepare(state.game, d.opening, +d.source);
       if (template) {
+        delete state.game.live;
         state.game.createdAt = state.game.updatedAt = new Date().toISOString();
         delete state.game.trials;
         delete state.game.playingTime;
@@ -53,14 +86,52 @@ export function newGame(template) {
       state.team.games.unshift(state.game);
       state.shiftIndex = 0;
       change();
+      window.scrollTo(0, 0);
     },
   );
   if (!template) {
     const form = modal.querySelector("form");
+    let format;
     const update = () => {
-      const h = +form.elements.halves.value, n = +form.elements.shiftCount.value, total = +form.elements.total.value;
-      form.querySelector("#shiftCountLabel").firstChild.textContent = h === 1 ? "Shifts per game" : "Shifts per half";
-      form.querySelector("#shiftPreview").textContent = total > 0 && n > 0 && Number.isInteger(n) ? `${clock(total/h/n)} per shift (approx. to nearest second) · ${h*n} total shifts.` : "Enter a valid duration and shift count.";
+      const size = +form.elements.n.value;
+      if (size !== format) {
+        format = size;
+        const opts = form.elements.source;
+        opts.replaceChildren();
+        state.team.games.forEach((g, i) => {
+          if (g.n === size)
+            opts.add(
+              new Option(
+                g.date +
+                  " · " +
+                  (g.opp || "Game") +
+                  " · " +
+                  formatGameTimestamp(g.updatedAt),
+                i,
+              ),
+            );
+        });
+        const smart = !!state.team.roster.some(
+          (name) => state.team.profiles?.[size + ":" + name]?.main,
+        );
+        form.elements.opening.value = smart ? "smart" : "empty";
+        form.querySelector("[value=smart]").disabled = !smart;
+        form.querySelector("[value=previous]").disabled = !opts.length;
+        opts.hidden = !opts.length;
+        opts.onchange = () => (form.elements.opening.value = "previous");
+      }
+      form.querySelector("details summary").textContent =
+        form.querySelectorAll("input[type=checkbox]:checked").length +
+        " available · Edit availability";
+      const h = +form.elements.halves.value,
+        n = +form.elements.shiftCount.value,
+        total = +form.elements.total.value;
+      form.querySelector("#shiftCountLabel").firstChild.textContent =
+        h === 1 ? "Shifts per game" : "Shifts per half";
+      form.querySelector("#shiftPreview").textContent =
+        total > 0 && n > 0 && Number.isInteger(n)
+          ? `${clock(total / h / n)} per shift (approx. to nearest second) · ${h * n} total shifts.`
+          : "Enter a valid duration and shift count.";
     };
     form.addEventListener("input", update);
     form.addEventListener("change", update);
@@ -140,7 +211,9 @@ export async function removeListedGame(index) {
     persisted = await deleteSavedGame(team, game);
   } catch (error) {
     $("#feedback").textContent = "Delete failed: " + error.message;
-    statusText(wasDirty ? "Unsaved changes · delete failed" : "Delete failed · retry");
+    statusText(
+      wasDirty ? "Unsaved changes · delete failed" : "Delete failed · retry",
+    );
     return;
   }
   const actualIndex = team.games.indexOf(game);
@@ -155,9 +228,15 @@ export async function removeListedGame(index) {
   else {
     state.dirty = wasDirty;
     screens.draw();
-    statusText(wasDirty ? "Game deleted · unsaved changes remain" : "Game successfully deleted");
+    statusText(
+      wasDirty
+        ? "Game deleted · unsaved changes remain"
+        : "Game successfully deleted",
+    );
   }
-  $("#feedback").textContent = persisted ? "Game successfully deleted." : "Unsaved game removed.";
+  $("#feedback").textContent = persisted
+    ? "Game successfully deleted."
+    : "Unsaved game removed.";
 }
 export function openGame(i) {
   state.game = state.team.games[i];

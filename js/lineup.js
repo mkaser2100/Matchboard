@@ -12,24 +12,51 @@ import {
 import { change } from "./supabase.js";
 import { systems, positions } from "./formations.js";
 export { systems };
-export function build(date, opp, n, total, step, names, halves = 2, shiftCount = null) {
+export function build(
+  date,
+  opp,
+  n,
+  total,
+  step,
+  names,
+  halves = 2,
+  shiftCount = null,
+) {
   halves = Number(halves) === 1 ? 1 : 2;
-  if (!Number.isFinite(total) || !Number.isFinite(step) || total <= 0 || step <= 0) throw Error("Invalid game duration or shift length");
+  if (
+    !Number.isFinite(total) ||
+    !Number.isFinite(step) ||
+    total <= 0 ||
+    step <= 0
+  )
+    throw Error("Invalid game duration or shift length");
   let f = systems[n][0],
     slots = positions(f).map((p, i) => ({ ...p, id: i, subs: [] }));
   let shifts = [];
   if (shiftCount !== null) {
-    if (!Number.isInteger(shiftCount) || shiftCount < 1 || shiftCount > 12) throw Error("Invalid shift count");
+    if (!Number.isInteger(shiftCount) || shiftCount < 1 || shiftCount > 12)
+      throw Error("Invalid shift count");
     const count = halves * shiftCount;
-    for (let i = 0; i < count; i++) shifts.push({start: total * i / count, end: total * (i+1) / count, slots: copy(slots), f});
-  } else for (let h = 0; h < halves; h++)
-  for (let start = h * total / halves; start < (h + 1) * total / halves; start += step)
-    shifts.push({
-      start,
-      end: Math.min((h + 1) * total / halves, start + step),
-      slots: copy(slots),
-      f,
-    });
+    for (let i = 0; i < count; i++)
+      shifts.push({
+        start: (total * i) / count,
+        end: (total * (i + 1)) / count,
+        slots: copy(slots),
+        f,
+      });
+  } else
+    for (let h = 0; h < halves; h++)
+      for (
+        let start = (h * total) / halves;
+        start < ((h + 1) * total) / halves;
+        start += step
+      )
+        shifts.push({
+          start,
+          end: Math.min(((h + 1) * total) / halves, start + step),
+          slots: copy(slots),
+          f,
+        });
   const createdAt = new Date().toISOString();
   return {
     date,
@@ -38,7 +65,7 @@ export function build(date, opp, n, total, step, names, halves = 2, shiftCount =
     total,
     step,
     halves,
-    ...(shiftCount === null ? {} : {shiftCount}),
+    ...(shiftCount === null ? {} : { shiftCount }),
     names: [...names],
     shifts,
     createdAt,
@@ -58,7 +85,10 @@ export function edit(i) {
       '"></label><label>Position name<input name="role" maxlength="32" value="' +
       esc(roleFor(positionNumber(i))) +
       '"></label><small>Names follow the number. Applies to all shifts in this game. Choosing a number already in use swaps the two numbers.</small>' +
-      "<label>On field · select to swap<select name=id>" +
+      "<label>On field · select to swap<select name=id required>" +
+      (p.id < 0
+        ? '<option value="" disabled selected>Choose player</option>'
+        : "") +
       state.game.names
         .map(
           (x, j) =>
@@ -96,9 +126,7 @@ export function edit(i) {
           (current().locked ||
             [p.id, +d.id].some((id) => current().locks?.includes(id))))
       ) {
-        alert(
-          "Unlock affected assignments in Sub plan before editing.",
-        );
+        alert("Unlock affected assignments in Sub plan before editing.");
         return false;
       }
       if (next !== positionNumber(i)) {
@@ -126,6 +154,7 @@ export function edit(i) {
       if (other) other.id = old;
       else for (let q of a) q.subs = q.subs.map((j) => (j === id ? old : j));
       p.id = id;
+      if (old < 0) for (const q of a) q.subs = q.subs.filter((j) => j >= 0);
       change();
     },
   );
@@ -184,6 +213,7 @@ export function carry() {
   if (
     confirm("Copy to later shifts? Shifts containing locks will be skipped.")
   ) {
+    state.game.unplanned = false;
     for (let s of state.game.shifts.slice(state.shiftIndex + 1)) {
       if (s.locked || s.locks?.length) continue;
       s.slots = copy(current().slots);

@@ -298,14 +298,15 @@ export function solve(model, highs, diagnostic = false) {
       );
   }
   if (
-    C.keeper === "Halves" && C.halves !== 1 &&
+    C.keeper === "Halves" &&
+    C.halves !== 1 &&
     S.some((s) => s.start < total / 2 && s.end > total / 2)
   )
     fail(
       "A shift crosses halftime. Choose Flexible keepers or use shifts that end at halftime.",
     );
   if (C.keeper === "Halves")
-    for (const key of (C.halves === 1 ? ["firstGK"] : ["firstGK", "secondGK"])) {
+    for (const key of C.halves === 1 ? ["firstGK"] : ["firstGK", "secondGK"]) {
       if (!(C[key + "Relief"] >= 0)) continue;
       const at = C[key + "At"],
         start = key === "firstGK" ? 0 : total / 2;
@@ -358,7 +359,14 @@ export function solve(model, highs, diagnostic = false) {
         const v = "x" + t + "_" + i + "_" + j;
         binary.push(v);
         const back = C.backups && s.backups[j].includes(i);
-        cost.push(term(v, 1 + (k === "secondary" ? 8 : 0) + (back ? 0 : 3)));
+        cost.push(
+          term(
+            v,
+            1 +
+              (k === "secondary" && C.favorPrimary !== false ? 8 : 0) +
+              (back ? 0 : 3),
+          ),
+        );
         return v;
       }),
     ),
@@ -517,7 +525,7 @@ export function solve(model, highs, diagnostic = false) {
       rule(trial, "<=", 1);
       rule(trial, ">=", 1, 2000);
     }
-    if (share.length) rule(share, ">=", 0, 0.03);
+    if (share.length && C.favorPrimary !== false) rule(share, ">=", 0, 0.03);
     const target = minuteTarget(model, p);
     // Explicit absolute-error variables also let us penalize the largest
     // individual miss rather than simply shifting an overage to another player.

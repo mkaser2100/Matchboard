@@ -1,5 +1,5 @@
 import loadHighs from "../vendor/highs.mjs";
-import { solve } from "./optimizer.js?v=20261222-minutes1";
+import { solve } from "./optimizer.js?v=coach23a";
 self.onmessage = async ({ data }) => {
   try {
     const highs = await loadHighs({ print: () => {}, printErr: () => {} });
@@ -8,3 +8,4 @@ self.onmessage = async ({ data }) => {
     self.postMessage({ error: e.message || "Could not start the planner." });
   }
 };
+

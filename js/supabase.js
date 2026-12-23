@@ -9,13 +9,14 @@ let db,
   pendingName = "",
   intent = "load";
 // Track saved objects separately from the editable workspace.
-let savedTeams = [], savedRefs = [];
+let savedTeams = [],
+  savedRefs = [];
 function captureRefs(teams) {
-  return teams.map(team => ({ team, games: [...team.games] }));
+  return teams.map((team) => ({ team, games: [...team.games] }));
 }
 export async function deleteSavedGame(team, game) {
   if (state.busy) throw Error("Another operation is running. Try again.");
-  const ti = savedRefs.findIndex(x => x.team === team);
+  const ti = savedRefs.findIndex((x) => x.team === team);
   const gi = ti < 0 ? -1 : savedRefs[ti].games.indexOf(game);
   if (gi < 0) return false; // Unsaved draft: no cloud record to delete.
   if (!db || !owner || !session || session.user.id !== owner)
@@ -23,16 +24,23 @@ export async function deleteSavedGame(team, game) {
   const next = structuredClone(savedTeams);
   next[ti].games.splice(gi, 1);
   state.busy = true;
-  const workspace = $("main"), headerEl = $("header");
+  const workspace = $("main"),
+    headerEl = $("header");
   workspace.inert = headerEl.inert = true;
   statusText("Deleting game…");
   try {
-    const {data,error} = await db.from(table)
-      .update({teams: next, revision: revision + 1})
-      .eq("owner_id", owner).eq("revision", revision)
-      .select("revision").maybeSingle();
+    const { data, error } = await db
+      .from(table)
+      .update({ teams: next, revision: revision + 1 })
+      .eq("owner_id", owner)
+      .eq("revision", revision)
+      .select("revision")
+      .maybeSingle();
     if (error) throw error;
-    if (!data) throw Error("Another session changed your teams. Reload saved teams before retrying.");
+    if (!data)
+      throw Error(
+        "Another session changed your teams. Reload saved teams before retrying.",
+      );
     revision = data.revision;
     savedTeams = next;
     savedRefs[ti].games.splice(gi, 1);
@@ -61,6 +69,7 @@ const storage = {
   },
 };
 export function change(gameEdited = true) {
+  if (gameEdited) screens.syncOpening?.(state.game);
   if (gameEdited && state.game) state.game.updatedAt = new Date().toISOString();
   version++;
   state.dirty = true;
@@ -94,7 +103,8 @@ function header() {
 function clearWorkspace() {
   state.dirty = false;
   state.teams = [];
-  savedTeams = []; savedRefs = [];
+  savedTeams = [];
+  savedRefs = [];
   state.username = null;
   session = null;
   owner = null;
@@ -212,7 +222,13 @@ async function run(fn) {
           ? "That user ID is already taken. Choose another."
           : e.message || "Unable to connect. Try again.";
     (modal.open ? $("#authError") : $("#feedback")).textContent = message;
-    statusText(intent === "save" && !modal.open ? "Save failed · retry" : state.dirty ? "Unsaved changes" : "");
+    statusText(
+      intent === "save" && !modal.open
+        ? "Save failed · retry"
+        : state.dirty
+          ? "Unsaved changes"
+          : "",
+    );
   } finally {
     state.busy = false;
     lock(false);
@@ -345,9 +361,18 @@ async function persist() {
       "Save conflict. Another session changed your teams. Your edits have not been saved.",
     );
   revision = data.revision;
-  savedTeams = payload; savedRefs = refs;
+  savedTeams = payload;
+  savedRefs = refs;
   state.dirty = version !== snapshot;
-  statusText(state.dirty ? "Unsaved changes" : "Saved at " + new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}));
+  statusText(
+    state.dirty
+      ? "Unsaved changes"
+      : "Saved at " +
+          new Date().toLocaleTimeString([], {
+            hour: "numeric",
+            minute: "2-digit",
+          }),
+  );
 }
 export async function connect() {
   screens.home();
@@ -365,13 +390,21 @@ export async function connect() {
     session = data.session;
     header();
     if (recovery && session) authForm("update");
-    else if (session && !location.hash.includes("error") && !modal.open && !state.team) {
+    else if (
+      session &&
+      !location.hash.includes("error") &&
+      !modal.open &&
+      !state.team
+    ) {
       const workspace = $("main");
       workspace.inert = true;
       statusText("Loading teams…");
-      try { await run(openAccount); } finally { workspace.inert = false; }
-    }
-    else if (location.hash.includes("error"))
+      try {
+        await run(openAccount);
+      } finally {
+        workspace.inert = false;
+      }
+    } else if (location.hash.includes("error"))
       $("#feedback").textContent =
         "This email link expired. Request another link.";
     db.auth.onAuthStateChange((event, next) => {
