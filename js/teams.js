@@ -26,6 +26,80 @@ export function pick(i) {
   state.game = null;
   screens.draw();
 }
+const playerKey = (name) => name.trim().toLowerCase();
+
+// Game player IDs index into names, rather than identifying a player globally.
+// Compact the list only after remapping every reference in the current plan.
+function reconcileGameRoster(game, names, additions, canRemove) {
+  const wanted = new Set(names.map(playerKey));
+  const old = game.names;
+  const next = [];
+  const ids = old.map((name) => {
+    if (canRemove && !wanted.has(playerKey(name))) return -1;
+    return next.push(name) - 1;
+  });
+  const remap = (id) => ids[id] ?? -1;
+  const remapList = (list) => [
+    ...new Set((list || []).map(remap).filter((id) => id >= 0)),
+  ];
+  const removed = old.filter((_, i) => ids[i] < 0);
+
+  if (removed.length) {
+    let openPosition = false;
+    for (const shift of game.shifts) {
+      let removedStarter = false;
+      for (const slot of shift.slots) {
+        if (slot.id >= 0 && remap(slot.id) < 0) removedStarter = true;
+        slot.id = remap(slot.id);
+        slot.subs = remapList(slot.subs);
+      }
+      if (shift.locks) shift.locks = remapList(shift.locks);
+      if (removedStarter) {
+        openPosition = true;
+        // A full-shift lock cannot be kept when one of its assignments is gone.
+        if (shift.locked) shift.locked = false;
+      }
+    }
+    if (openPosition) {
+      // A partially filled plan is not ready for kickoff. Preserve the other
+      // shifts while the coach replaces the missing player and rebuilds.
+      if (!game.unplanned) game.rosterNeedsReplan = true;
+      game.unplanned = true;
+      state.shiftIndex = 0;
+      state.fieldShifts = false;
+    }
+    for (const name of removed) {
+      const key = game.n + ":" + name;
+      if (game.profiles) delete game.profiles[key];
+      if (game.trials) delete game.trials[key];
+    }
+    const settings = game.settings;
+    if (settings) {
+      for (const key of ["firstGK", "secondGK"]) {
+        const relief = key + "Relief";
+        if (settings[key] !== undefined) settings[key] = remap(settings[key]);
+        if (settings[relief] !== undefined) {
+          settings[relief] = settings[key] >= 0 ? remap(settings[relief]) : -1;
+          if (settings[relief] < 0) delete settings[key + "At"];
+        }
+      }
+    }
+  }
+
+  const addedKeys = new Set(next.map(playerKey));
+  for (const name of additions) {
+    const key = playerKey(name);
+    if (!addedKeys.has(key)) {
+      next.push(name);
+      addedKeys.add(key);
+    }
+  }
+  if (!removed.length && next.length === old.length) return false;
+  game.names = next;
+  game.updatedAt = new Date().toISOString();
+  return true;
+}
+
 export function roster(fresh = false) {
   let t = fresh
     ? {
@@ -42,15 +116,22 @@ export function roster(fresh = false) {
       }
     : state.team;
   const game = fresh ? null : state.game;
+  // A game that's already kicked off or has recorded minutes keeps its roster
+  // snapshot. In particular, never reindex its actual minutes or live log.
+  const canRemove =
+    !!game && !game.live && !Array.isArray(game.playingTime?.actual);
   const choices = new Map();
   const parse = (text) =>
     text
       .split("\n")
       .map((x) => x.trim())
       .filter(Boolean);
-  const key = (name) => name.trim().toLowerCase();
+  const key = playerKey;
   const previous = new Set(t.roster.map(key));
   const included = new Set(game?.names.map(key) ?? []);
+  const gameLabel = game
+    ? (game.opp ? "vs " + game.opp + " · " : "") + game.date
+    : "";
   popup(
     fresh ? "New team" : "Team roster",
     '<label>Team name<input required maxlength=80 name=name value="' +
@@ -59,8 +140,14 @@ export function roster(fresh = false) {
       esc(t.roster.join("\n")) +
       "</textarea></label>" +
       (game
-        ? '<div id="gameAdditions"></div><small>Select any missing players above to include them in this game. You can also add them directly under Bench. Existing shifts and other games stay unchanged.</small>'
-        : "<small>To add players to an existing game, open it and select Roster.</small>"),
+        ? '<div id="gameRemovals" aria-live="polite"></div><div id="gameAdditions"></div><p><small>' +
+          (canRemove
+            ? "Removing a name also removes that player from this game (" +
+              esc(gameLabel) +
+              "). Select any missing players to add them. Other games stay unchanged."
+            : "Players removed from the team remain in this started or recorded game to protect its history. Other saved games stay unchanged.") +
+          "</small></p>"
+        : "<p><small>To update the available players for a game, open it and select Edit roster. Other saved games stay unchanged.</small></p>"),
     fresh ? "Create team" : "Apply roster",
     (d) => {
       let names = d.players
@@ -70,21 +157,17 @@ export function roster(fresh = false) {
       if (
         !names.length ||
         !d.name.trim() ||
-        new Set(names).size !== names.length
+        new Set(names.map(key)).size !== names.length
       ) {
         alert("Enter a team and unique player names.");
         return false;
       }
-      // Append only. Slot and backup IDs are indexes into this game’s names.
-      const previousCount = game?.names.length;
       if (game) {
-        for (const name of names) {
+        const additions = names.filter((name) => {
           const id = key(name);
-          if (!included.has(id) && (choices.get(id) ?? !previous.has(id))) {
-            game.names.push(name);
-            included.add(id);
-          }
-        }
+          return !included.has(id) && (choices.get(id) ?? !previous.has(id));
+        });
+        reconcileGameRoster(game, names, additions, canRemove);
       }
       t.name = d.name.trim();
       t.roster = names;
@@ -93,17 +176,45 @@ export function roster(fresh = false) {
         state.team = t;
         state.game = null;
       }
-      change(!!game && game.names.length !== previousCount);
+      // Reconciliation already updated all relevant shifts and the timestamp.
+      // Do not run syncOpening: this would overwrite other saved assignments.
+      change(false);
     },
   );
 
   if (!game) return;
   const input = $("dialog textarea");
   const panel = $("#gameAdditions");
+  const removalsPanel = $("#gameRemovals");
   function refresh() {
     panel.replaceChildren();
+    removalsPanel.replaceChildren();
+    const listed = parse(input.value);
+    if (canRemove) {
+      const wanted = new Set(listed.map(key));
+      const removedIds = game.names.flatMap((name, i) =>
+        wanted.has(key(name)) ? [] : [i],
+      );
+      if (removedIds.length) {
+        const note = document.createElement("p");
+        const assigned = game.shifts.some((s) =>
+          s.slots.some((p) => removedIds.includes(p.id)),
+        );
+        note.textContent =
+          "Remove from this game: " +
+          removedIds.map((id) => game.names[id]).join(", ") +
+          "." +
+          (assigned
+            ? " Assigned positions will become open. Review and rebuild the sub plan before kickoff."
+            : " Their backups and player selections will also be cleared.") +
+          (game.settings?.mode === "Custom"
+            ? " Review custom minute targets after the roster change."
+            : "");
+        removalsPanel.append(note);
+      }
+    }
     const seen = new Set(included);
-    for (const name of parse(input.value)) {
+    for (const name of listed) {
       const id = key(name);
       if (seen.has(id)) continue;
       seen.add(id);

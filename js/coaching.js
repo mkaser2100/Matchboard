@@ -129,7 +129,11 @@ export function prepare(g, mode, previous) {
   syncOpening(g);
 }
 export function syncOpening(g) {
-  if (!g?.unplanned || g.shifts.some((s) => s.locked || s.locks?.length))
+  if (!g?.unplanned) {
+    if (g) delete g.rosterNeedsReplan;
+    return;
+  }
+  if (g.rosterNeedsReplan || g.shifts.some((s) => s.locked || s.locks?.length))
     return;
   const { slots, f, baseFormation } = g.shifts[0];
   for (const s of g.shifts.slice(1))

@@ -213,14 +213,22 @@ export function carry() {
   if (
     confirm("Copy to later shifts? Shifts containing locks will be skipped.")
   ) {
-    state.game.unplanned = false;
     for (let s of state.game.shifts.slice(state.shiftIndex + 1)) {
       if (s.locked || s.locks?.length) continue;
       s.slots = copy(current().slots);
       s.f = current().f;
       s.baseFormation = current().baseFormation;
     }
+    // A locked shift containing an open position may have been skipped
+    // after a player was removed. Do not allow kickoff with an incomplete plan.
+    state.game.unplanned = state.game.shifts.some((s) =>
+      s.slots.some((p) => p.id < 0),
+    );
     change();
+    if (state.game.unplanned)
+      alert(
+        "Some shifts still have open positions. Review locks and rebuild the sub plan before kickoff.",
+      );
   }
 }
 export function bind(el) {
