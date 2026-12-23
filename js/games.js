@@ -15,6 +15,18 @@ import { change, deleteSavedGame } from "./supabase.js";
 import { prepare } from "./coaching.js";
 import { build } from "./lineup.js";
 export function newGame(template) {
+  // Prefer the most recently created game, not the most recently edited.
+  const latest = state.team.games.reduce((best, game) => {
+    if (!best) return game;
+    const created = Date.parse(game.createdAt || "");
+    const previous = Date.parse(best.createdAt || "");
+    return Number.isFinite(created) && (!Number.isFinite(previous) || created > previous) ? game : best;
+  }, null);
+  const halves = latest ? (Number(latest.halves) === 1 ? 1 : 2) : "";
+  const count = latest?.shiftCount ?? (latest?.shifts?.length / halves);
+  const shiftDefault = Number.isInteger(count) && count >= 1 && count <= 12 ? count : "";
+  const selectOptions = (values, selected) =>
+    '<option value="" disabled' + (values.includes(Number(selected)) ? '' : ' selected') + '>Select…</option>' + options(values, selected);
   let now = new Date();
   now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
   popup(
@@ -24,11 +36,11 @@ export function newGame(template) {
       '"></label><label>Start time · optional<input type=time name=startTime></label><label>Opponent · optional<input name=opp maxlength=80></label>' +
       (template
         ? ""
-        : "<label>Players per side<select name=n>" +
-          options([5, 7, 9, 11], 9) +
-          "</select></label><label>Number of halves<select name=halves>" +
-          options([1, 2], 2) +
-          "</select></label><div class=row><label>Game minutes<input type=number name=total required min=1 max=180 value=60></label><label id=shiftCountLabel>Shifts per half<input type=number name=shiftCount required min=1 max=12 step=1 value=4></label></div><p><span id=shiftPreview></span> Exclude halftime.</p><details><summary>Available players</summary>" +
+        : "<label>Players per side<select name=n required>" +
+          selectOptions([5, 7, 9, 11], latest?.n) +
+          "</select></label><label>Number of halves<select name=halves required>" +
+          selectOptions([1, 2], halves) +
+          "</select></label><div class=row><label>Game minutes<input type=number name=total required min=1 max=180 value=\"" + esc(latest?.total ?? "") + "\"></label><label id=shiftCountLabel>Shifts per half<input type=number name=shiftCount required min=1 max=12 step=1 value=\"" + shiftDefault + "\"></label></div><p><span id=shiftPreview></span> Exclude halftime.</p><details><summary>Available players</summary>" +
           state.team.roster
             .map(
               (x, i) =>
@@ -48,7 +60,10 @@ export function newGame(template) {
       let names = state.team.roster.filter((x, i) => d["p" + i]);
       if (
         !template &&
-        (names.length < +d.n ||
+        (![5, 7, 9, 11].includes(+d.n) ||
+          ![1, 2].includes(+d.halves) ||
+          !(+d.total >= 1 && +d.total <= 180) ||
+          names.length < +d.n ||
           !Number.isInteger(+d.shiftCount) ||
           +d.shiftCount < 1 ||
           +d.shiftCount > 12 ||
@@ -131,7 +146,7 @@ export function newGame(template) {
       form.querySelector("#shiftCountLabel").firstChild.textContent =
         h === 1 ? "Shifts per game" : "Shifts per half";
       form.querySelector("#shiftPreview").textContent =
-        total > 0 && n > 0 && Number.isInteger(n)
+        h > 0 && total > 0 && n > 0 && Number.isInteger(n)
           ? `${clock(total / h / n)} per shift (approx. to nearest second) · ${h * n} total shifts.`
           : "Enter a valid duration and shift count.";
     };
