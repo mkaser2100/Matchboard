@@ -1,3 +1,7 @@
+function duration(g, name) {
+  const w = g.windows?.["@" + name];
+  return w ? w[1] - w[0] : Number(g.total);
+}
 import {
   compareSchedule,
   earlierGame,
@@ -85,7 +89,7 @@ export function historyRows(team, games, mode) {
     values.forEach((v, i) => {
       if (v !== null) {
         total += v;
-        possible += Number(games[i].total);
+        possible += duration(games[i], name);
         count++;
       }
     });
@@ -136,14 +140,31 @@ export function recommendTargets(team, game, mode = "planned") {
     : game.names.map(
         (_, i) => Math.floor(budget / n) + (i < budget % n ? 1 : 0),
       );
+  const caps = game.names.map((name) =>
+    Math.floor(duration(game, name) * 2 + 1e-8),
+  );
+  if (caps.reduce((a, b) => a + b, 0) < budget)
+    return { rows: [], budget: budget / 2, shortfalls: 0 };
+  for (let i = 0; i < n; i++) base[i] = Math.min(base[i], caps[i]);
+  for (
+    let extra = budget - base.reduce((a, b) => a + b, 0);
+    extra > 0;
+    extra--
+  ) {
+    const id = base
+      .map((v, i) => i)
+      .filter((i) => base[i] < caps[i])
+      .sort((a, b) => base[a] - base[b])[0];
+    base[id]++;
+  }
   const target = [...base];
   // Threshold represents at least yellow. A 60-minute game therefore requires 37.5 minutes.
-  const floor = Math.min(max, Math.ceil(game.total * 0.625 * 2 - 1e-9));
+  const floor = caps.map((v) => Math.min(v, Math.ceil(v * 0.625)));
   const rows = game.names.map((name, i) => {
     const values = maps.map((m) => m?.get(key(name)) ?? null);
     const j = values.findIndex((v) => v !== null);
     const last = j < 0 ? null : values[j],
-      lastTotal = j < 0 ? null : history[j].total;
+      lastTotal = j < 0 ? null : duration(history[j], name);
     return {
       name,
       i,
@@ -151,8 +172,9 @@ export function recommendTargets(team, game, mode = "planned") {
       lastTotal,
       lastDate: j < 0 ? null : scheduledDate(history[j]),
       red: tone(last, lastTotal) === "low",
-      redCount: values.filter((v, k) => tone(v, history[k].total) === "low")
-        .length,
+      redCount: values.filter(
+        (v, k) => tone(v, duration(history[k], name)) === "low",
+      ).length,
       base: base[i] / 2,
     };
   });
@@ -167,9 +189,9 @@ export function recommendTargets(team, game, mode = "planned") {
   // Take from non-priority players with the most minutes above yellow first.
   // If the budget cannot support all yellow targets, leave remaining shortfalls visible.
   for (const r of priority) {
-    while (target[r.i] < floor) {
+    while (target[r.i] < floor[r.i]) {
       const donors = rows
-        .filter((d) => !d.red && target[d.i] > floor)
+        .filter((d) => !d.red && target[d.i] > floor[d.i])
         .sort((a, b) => target[b.i] - target[a.i] || a.i - b.i);
       if (!donors.length) break;
       target[donors[0].i]--;
@@ -180,7 +202,7 @@ export function recommendTargets(team, game, mode = "planned") {
   return {
     rows: rows.map((r) => ({ ...r, target: target[r.i] / 2 })),
     budget: budget / 2,
-    shortfalls: priority.filter((r) => target[r.i] < floor).length,
+    shortfalls: priority.filter((r) => target[r.i] < floor[r.i]).length,
     historyCount: history.length,
   };
 }
@@ -347,16 +369,16 @@ export function renderPlayingTime({ openGame, applyTargets, newGame }) {
   const mostRecent = rows.filter(
     (r) =>
       r.latest >= 0 &&
-      tone(r.values[r.latest], games[r.latest].total) === "low",
+      tone(r.values[r.latest], duration(games[r.latest], r.name)) === "low",
   ).length;
   rows.sort((a, b) =>
     f.sort === "recent"
       ? (a.values[a.latest] == null
           ? Infinity
-          : a.values[a.latest] / games[a.latest].total) -
+          : a.values[a.latest] / duration(games[a.latest], a.name)) -
           (b.values[b.latest] == null
             ? Infinity
-            : b.values[b.latest] / games[b.latest].total) ||
+            : b.values[b.latest] / duration(games[b.latest], b.name)) ||
         a.name.localeCompare(b.name)
       : f.sort === "average"
         ? (a.percent ?? Infinity) - (b.percent ?? Infinity) ||
@@ -430,7 +452,7 @@ export function renderPlayingTime({ openGame, applyTargets, newGame }) {
     (f.mode === "actual"
       ? "Only coach-recorded actual minutes are shown."
       : "Planned minutes include upcoming games with applied plans. Targets use only games before the selected match.") +
-    " Colors show the share of each match played. Need more time counts players below 62.5% in their last available game. Averages exclude unavailable players.</p>" +
+    " Colors show the share of available minutes played. Need more time counts players below 62.5% in their last available game. Averages exclude unavailable players.</p>" +
     (games.length
       ? '<div class="pt-scroll" tabindex="0" aria-label="Playing time history"><table><thead><tr><th>Player</th>' +
         games
@@ -468,7 +490,10 @@ export function renderPlayingTime({ openGame, applyTargets, newGame }) {
               esc(r.name) +
               "</button></th>" +
               r.values
-                .map((v, j) => "<td>" + cell(v, games[j].total) + "</td>")
+                .map(
+                  (v, j) =>
+                    "<td>" + cell(v, duration(games[j], r.name)) + "</td>",
+                )
                 .reverse() // Keep each value aligned with its game header.
                 .join("") +
               "<td>" +
@@ -533,7 +558,7 @@ export function renderPlayingTime({ openGame, applyTargets, newGame }) {
               "</td><td>" +
               fmt(r.base) +
               "′</td><td>" +
-              cell(r.target, target.total) +
+              cell(r.target, duration(target, r.name)) +
               (r.target > r.base
                 ? " <small>+" + fmt(r.target - r.base) + "′</small>"
                 : "") +
@@ -566,7 +591,7 @@ export function renderPlayingTime({ openGame, applyTargets, newGame }) {
               " " +
               cell(r.last, r.lastTotal) +
               " → " +
-              cell(r.target, target.total) +
+              cell(r.target, duration(target, r.name)) +
               "</div>",
           )
           .join("") +
@@ -648,7 +673,7 @@ export function renderPlayingTime({ openGame, applyTargets, newGame }) {
                   "<p>" +
                   esc(gameTitle(g)) +
                   " " +
-                  cell(r.values[i], g.total) +
+                  cell(r.values[i], duration(g, r.name)) +
                   "</p>",
               )
               .join("") +
@@ -709,6 +734,7 @@ export function setRecommendedTargets(game, rows) {
     delete profiles[p.key].name;
     delete profiles[p.key].key;
     delete profiles[p.key].dev;
+    delete profiles[p.key].absent;
   }
   game.profiles = profiles;
   game.settings = { ...game.settings, mode: "Custom", rememberRoles: false };

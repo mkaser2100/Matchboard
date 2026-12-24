@@ -1,3 +1,4 @@
+import { present, clean } from "./availability.js";
 import {
   compareSchedule,
   earlierGame,
@@ -66,7 +67,9 @@ export function prepare(g, mode, previous) {
         old.positionNumbers?.[i] ??
         (old.n === 9 && i === 6 ? 10 : i + 1),
       subs: [],
-      id: g.names.indexOf(old.names[p.id]),
+      id: present(g, g.names.indexOf(old.names[p.id]), s)
+        ? g.names.indexOf(old.names[p.id])
+        : -1,
     }));
   } else {
     s.slots.forEach((p) => (p.id = -1));
@@ -86,7 +89,8 @@ export function prepare(g, mode, previous) {
         ]),
       );
       // Minimum cost matching across all positions. Leave uncovered roles vacant.
-      const scores = g.names.map((name) => {
+      const scores = g.names.map((name, i) => {
+        if (!present(g, i, s)) return s.slots.map(() => 0);
         const p = team.profiles?.[g.n + ":" + name] || {};
         return s.slots.map(({ number: r }) => {
           const paired = (a, b) =>
@@ -138,8 +142,10 @@ export function syncOpening(g) {
   if (g.rosterNeedsReplan || g.shifts.some((s) => s.locked || s.locks?.length))
     return;
   const { slots, f, baseFormation } = g.shifts[0];
-  for (const s of g.shifts.slice(1))
+  for (const s of g.shifts.slice(1)) {
     Object.assign(s, { slots: copy(slots), f, baseFormation });
+    clean(g, s);
+  }
 }
 export function bindBench() {
   const s = state.game.shifts[state.shiftIndex];

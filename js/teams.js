@@ -30,7 +30,7 @@ const playerKey = (name) => name.trim().toLowerCase();
 
 // Game player IDs index into names, rather than identifying a player globally.
 // Compact the list only after remapping every reference in the current plan.
-function reconcileGameRoster(game, names, additions, canRemove) {
+export function reconcileGameRoster(game, names, additions, canRemove) {
   const wanted = new Set(names.map(playerKey));
   const old = game.names;
   const next = [];
@@ -96,6 +96,12 @@ function reconcileGameRoster(game, names, additions, canRemove) {
   }
   if (!removed.length && next.length === old.length) return false;
   game.names = next;
+  if (game.out)
+    game.out = game.out.filter(
+      (x) => !next.includes(x) && wanted.has(playerKey(x)),
+    );
+  for (const name of removed) if (game.windows) delete game.windows["@" + name];
+
   game.updatedAt = new Date().toISOString();
   return true;
 }
@@ -171,6 +177,8 @@ export function roster(fresh = false) {
       }
       t.name = d.name.trim();
       t.roster = names;
+      if (game?.roleSnapshot)
+        for (const name of game.names) attachProfile(game, name);
       if (fresh) {
         state.teams.push(t);
         state.team = t;
@@ -246,7 +254,7 @@ function missingFromGame(name) {
 export function benchOptions() {
   const buttons = state.team.roster
     .map((name, index) =>
-      missingFromGame(name)
+      missingFromGame(name) && !state.game.out?.includes(name)
         ? '<button class="wide" data-action="addToGame" data-index="' +
           index +
           '">+ Add ' +
@@ -263,5 +271,18 @@ export function addToGame(index) {
   const name = state.team.roster[index];
   if (!name || !state.game || !missingFromGame(name)) return;
   state.game.names.push(name);
+  attachProfile(state.game, name);
+  if (state.game.out) state.game.out = state.game.out.filter((x) => x !== name);
   change();
+}
+
+function attachProfile(g, name) {
+  const key = g.n + ":" + name,
+    profile = state.team.profiles?.[key];
+  if (!profile || g.profiles?.[key]) return;
+  const { main, alt, alt2, gk, dev } = profile;
+  g.profiles ??= {};
+  g.trials ??= {};
+  g.profiles[key] = { main, alt, alt2, gk };
+  g.trials[key] = dev || 0;
 }

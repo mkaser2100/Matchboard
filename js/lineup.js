@@ -1,3 +1,4 @@
+import { present, clean } from "./availability.js";
 import { positionNumber, roleLabel, roleFor } from "./shared.js";
 import {
   screens,
@@ -77,7 +78,9 @@ export function edit(i) {
     p = a[i],
     bench = state.game.names
       .map((_, j) => j)
-      .filter((j) => !a.some((q) => q.id === j));
+      .filter(
+        (j) => present(state.game, j, current()) && !a.some((q) => q.id === j),
+      );
   popup(
     roleLabel(i),
     '<label>Position number<input name="number" type="number" inputmode="numeric" required min="1" max="99" step="1" value="' +
@@ -90,16 +93,17 @@ export function edit(i) {
         ? '<option value="" disabled selected>Choose player</option>'
         : "") +
       state.game.names
-        .map(
-          (x, j) =>
-            '<option value="' +
-            j +
-            '" ' +
-            (j === p.id ? "selected" : "") +
-            ">" +
-            esc(x) +
-            (bench.includes(j) ? " · bench" : "") +
-            "</option>",
+        .map((x, j) =>
+          !present(state.game, j, current())
+            ? ""
+            : '<option value="' +
+              j +
+              '" ' +
+              (j === p.id ? "selected" : "") +
+              ">" +
+              esc(x) +
+              (bench.includes(j) ? " · bench" : "") +
+              "</option>",
         )
         .join("") +
       "</select></label><h3>Backups</h3>" +
@@ -216,6 +220,7 @@ export function carry() {
     for (let s of state.game.shifts.slice(state.shiftIndex + 1)) {
       if (s.locked || s.locks?.length) continue;
       s.slots = copy(current().slots);
+      clean(state.game, s);
       s.f = current().f;
       s.baseFormation = current().baseFormation;
     }

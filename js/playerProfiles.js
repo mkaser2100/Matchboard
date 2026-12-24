@@ -1,3 +1,5 @@
+import { present } from "./availability.js";
+import { saveRoles } from "./roles.js";
 import {
   clock,
   state,
@@ -39,7 +41,9 @@ export function model(from = 0) {
   }));
   const players = g.names.map((name, i) => {
     const key = g.n + ":" + name;
-    const saved = g.profiles?.[key] ?? state.team.profiles?.[key];
+    const saved =
+      g.profiles?.[key] ??
+      (g.roleSnapshot ? undefined : state.team.profiles?.[key]);
     const j = shifts[0].ids.indexOf(i);
     const suggested =
       shifts[0].roles[j] ||
@@ -54,6 +58,7 @@ export function model(from = 0) {
       gk: suggested === 1,
       target: 0,
       ...saved,
+      absent: g.shifts.map((s) => !present(g, i, s)),
       dev: g.settings?.development === false ? 0 : g.trials?.[key] || 0,
     };
   });
@@ -83,7 +88,17 @@ export function panel(title, html) {
 }
 export function profileForm(build) {
   const { players: P, shifts: S, settings: C, n, total } = model();
-  const roles = [...new Set(S.flatMap((s) => s.roles))].sort((a, b) => a - b);
+  const roles = [
+    ...new Set([
+      ...S.flatMap((s) => s.roles),
+      ...P.flatMap((p) => [
+        p.main,
+        p.alt,
+        p.alt2,
+        state.game.trials?.[p.key],
+      ]).filter(Boolean),
+    ]),
+  ].sort((a, b) => a - b);
   const keeperSelect = (key, label, placeholder = "Auto · eligible only") =>
     '<label id="' +
     key +
@@ -199,7 +214,7 @@ export function profileForm(build) {
     "</label>";
   panel(
     "Build sub plan",
-    '<form id="profiles"><p>Review suggested roles before building. #4/5 and #2/3 are interchangeable. A development pick aims for one shift there, counts toward the secondary limit and stays specific to this game. Mandatory rotation rules take priority.</p>' +
+    '<form id="profiles"><p>Review suggested roles before building. #4/5 and #2/3 are interchangeable. A development pick aims for one shift there, counts toward the secondary limit and can be saved to the roster. Mandatory rotation rules take priority.</p>' +
       '<div class="minute-settings"><label>Minutes strategy' +
       choice("mode", C.mode, ["Balanced", "Equal", "Custom"]) +
       '</label><div><strong id="modeTitle"></strong><p id="modeHelp" aria-live="polite"></p></div></div>' +
@@ -209,6 +224,16 @@ export function profileForm(build) {
         (p) =>
           "<tr><th>" +
           esc(p.name) +
+          (p.absent.some(Boolean)
+            ? "<small>" +
+              clock(
+                S.reduce(
+                  (a, s, t) => a + (p.absent[t] ? 0 : s.end - s.start),
+                  0,
+                ),
+              ) +
+              " available</small>"
+            : "") +
           "</th>" +
           ["main", "alt", "alt2", "dev"]
             .map(
@@ -289,11 +314,6 @@ export function profileForm(build) {
         "Include development opportunities",
         C.development !== false,
       ) +
-      check(
-        "rememberRoles",
-        "Reuse roles and targets for future " + n + "v" + n + " games",
-        C.rememberRoles !== false,
-      ) +
       '<small>GK minutes count toward totals. In Halves, leave the second goalie blank for a full half. To split, choose two different GK-eligible players and a switch time. The opening keeper must match a preserved lineup. Generating previews changes before you apply them.</small><div id=problem role=alert></div><div class="planner-actions"><div><button class=primary value=build>Preview plan</button><small>Generate a recommended substitution plan.</small></div><div><button value=save>Apply settings</button><small>Keep your settings without changing the lineup.</small></div><div><button type=button id=viewGrid>View shifts & locks</button><small>Review and edit the latest preview, or current lineup if no preview exists.</small></div></div><small>Use Save on the main screen to save changes to your account.</small></form>',
   );
   const form = $("#profiles");
@@ -362,7 +382,6 @@ export function profileForm(build) {
     $("#start").closest("label"),
     $("#favorPrimary").closest("label"),
     $("#development").closest("label"),
-    $("#rememberRoles").closest("label"),
   );
   form.querySelector("#budget").before(formBody);
 
@@ -427,13 +446,20 @@ export function profileForm(build) {
           goal +
           " while consecutive rests are prohibited.",
       );
-    if (S.length > limit && P.length > n * (limit + 1))
+    if (
+      !P.some((p) => p.absent.some(Boolean)) &&
+      S.length > limit &&
+      P.length > n * (limit + 1)
+    )
       warnings.push(
         "Too many available players for this rest limit. Select fewer players or allow longer rests.",
       );
     if (
       r.requireBothHalves &&
-      halfShifts(S, total, count).some((h) => h.length * n < P.length)
+      halfShifts(S, total, count).some(
+        (h) =>
+          h.length * n < P.filter((p) => h.some((t) => !p.absent[t])).length,
+      )
     )
       warnings.push(
         "Too few lineup spots in a half for every player. Shorten shifts or change the both-halves requirement.",
@@ -498,8 +524,7 @@ export function profileForm(build) {
   cancel.textContent = "Cancel";
   cancel.onclick = () => modal.close();
   actions.prepend(cancel);
-  form.querySelector("[value=save]").hidden = true;
-  form.querySelector("[value=save]").style.display = "none";
+  form.querySelector("[value=save]").textContent = "Apply settings";
   form.lastElementChild.textContent =
     "Closing keeps valid settings in this game. Cancel discards edits. Save syncs changes to your account.";
   modal
@@ -578,27 +603,93 @@ export function profileForm(build) {
       "autoSubs",
     ])
       settings[k] = $("#" + k).checked;
-    settings.rememberRoles = $("#rememberRoles").checked;
+
     settings.favorPrimary = $("#favorPrimary").checked;
     settings.development = $("#development").checked;
-    Object.assign(state.game, { profiles, trials, settings });
-    state.team.rotationPreferences = {
-      ...state.team.rotationPreferences,
-      [n]: {
-        ...rotationPreferences(settings),
-        ...($("#rememberRoles").checked
-          ? { mode: settings.mode }
-          : state.team.rotationPreferences?.[n]?.mode
-            ? { mode: state.team.rotationPreferences[n].mode }
-            : {}),
-      },
-    };
-    if ($("#rememberRoles").checked)
-      state.team.profiles = { ...state.team.profiles, ...profiles };
-    delete form.dataset.edited;
-    change();
-    if (action === "save") modal.close();
-    else build(action === "grid" ? null : model(+val("from") - 1));
+    const changed = P.filter((p) => {
+      const q = profiles[p.key];
+      return (
+        ["main", "alt", "alt2", "gk"].some((k) => q[k] !== p[k]) ||
+        trials[p.key] !== (state.game.trials?.[p.key] || 0) ||
+        (!state.game.profiles?.[p.key] &&
+          !state.team.profiles?.[p.key] &&
+          q.main)
+      );
+    });
+    if (changed.length) {
+      const dialog = document.createElement("dialog");
+      dialog.innerHTML =
+        "<form><h2>Save position changes?</h2><p>" +
+        changed
+          .map(
+            (p) =>
+              esc(p.name) +
+              " · " +
+              ["main", "alt", "alt2", "dev", "gk"]
+                .map((k, i) => {
+                  const v = k === "dev" ? trials[p.key] : profiles[p.key][k],
+                    old = k === "dev" ? state.game.trials?.[p.key] || 0 : p[k];
+                  return old === v
+                    ? ""
+                    : [
+                        "Primary",
+                        "Secondary 1",
+                        "Secondary 2",
+                        "Development",
+                        "GK",
+                      ][i] +
+                        " " +
+                        (k === "gk"
+                          ? v
+                            ? "yes"
+                            : "no"
+                          : (old ? "#" + old : "—") +
+                            " → " +
+                            (v ? "#" + v : "—"));
+                })
+                .filter(Boolean)
+                .join(", "),
+          )
+          .join("<br>") +
+        "</p><label><input type=radio name=scope checked value=game> This game only</label><label><input type=radio name=scope value=team> This game and future " +
+        n +
+        "v" +
+        n +
+        " games</label><p>Availability and minute targets stay with this game.</p><div class=row><button type=button>Cancel</button><button class=primary>Confirm</button></div></form>";
+      document.body.append(dialog);
+      dialog.onclose = () => dialog.remove();
+      dialog.querySelector("button").onclick = () => dialog.close();
+      dialog.querySelector("form").onsubmit = (e) => {
+        e.preventDefault();
+        const reuse = e.target.elements.scope.value === "team";
+        dialog.close();
+        finish(reuse);
+      };
+      dialog.showModal();
+      return;
+    }
+    finish(false);
+    function finish(reuse) {
+      if (reuse)
+        for (const p of changed) {
+          const { target, ...prefs } = profiles[p.key];
+          saveRoles(state.team, p.key, { ...prefs, dev: trials[p.key] });
+        }
+      Object.assign(state.game, {
+        profiles,
+        trials,
+        settings,
+        roleSnapshot: true,
+      });
+      state.team.rotationPreferences = {
+        ...state.team.rotationPreferences,
+        [n]: rotationPreferences(settings),
+      };
+      delete form.dataset.edited;
+      change();
+      if (action === "save") modal.close();
+      else build(action === "grid" ? null : model(+val("from") - 1));
+    }
   }
   function submit(action) {
     try {

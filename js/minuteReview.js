@@ -11,6 +11,7 @@ function capacity(m, player, roles) {
   const secondary = [];
   let minutes = 0;
   for (const s of m.shifts) {
+    if (player.absent?.[m.shifts.indexOf(s)]) continue;
     const kinds = s.roles
       .filter((r) => roles.includes(r))
       .map((r) => kind(player, r));
@@ -40,10 +41,11 @@ function forcedMinutes(m, i) {
     return a + (forced ? s.end - s.start : 0);
   }, 0);
 }
-function restMinimum(m) {
+function restMinimum(m, i) {
   const window = restLimit(m.settings) + 1;
   let lower = 0;
   for (let t = 0; t + window <= m.shifts.length; t += window) {
+    if (m.players[i].absent?.slice(t, t + window).some(Boolean)) continue;
     lower += Math.min(
       ...m.shifts.slice(t, t + window).map((s) => s.end - s.start),
     );
@@ -70,9 +72,9 @@ export function minuteReview(m, rows, totals) {
     },
     new Set([0]),
   );
-  const achievable = S.every(s => Math.abs((s.end-s.start)-step)<1e-8) ? Array.from({length:S.length+1},(_,i)=>i*step) : [...possibleTotals]
-    .map((v) => v / 60)
-    .sort((a, b) => a - b);
+  const achievable = S.every((s) => Math.abs(s.end - s.start - step) < 1e-8)
+    ? Array.from({ length: S.length + 1 }, (_, i) => i * step)
+    : [...possibleTotals].map((v) => v / 60).sort((a, b) => a - b);
   const comparison = P.map((p, i) => {
     const actual = totals[i],
       goal = target[i],
@@ -89,7 +91,7 @@ export function minuteReview(m, rows, totals) {
     const reasons = [];
     if (delta > 0.001) {
       const fixed = forcedMinutes(m, i),
-        rest = restMinimum(m);
+        rest = restMinimum(m, i);
       if (fixed > goal + 0.001)
         reasons.push(
           "At least " +

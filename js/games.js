@@ -1,3 +1,4 @@
+import { controls, refresh, configure } from "./availability.js";
 import { kickoffTime, scheduledDate } from "./schedule.js";
 import {
   clock,
@@ -20,13 +21,20 @@ export function newGame(template) {
     if (!best) return game;
     const created = Date.parse(game.createdAt || "");
     const previous = Date.parse(best.createdAt || "");
-    return Number.isFinite(created) && (!Number.isFinite(previous) || created > previous) ? game : best;
+    return Number.isFinite(created) &&
+      (!Number.isFinite(previous) || created > previous)
+      ? game
+      : best;
   }, null);
   const halves = latest ? (Number(latest.halves) === 1 ? 1 : 2) : "";
-  const count = latest?.shiftCount ?? (latest?.shifts?.length / halves);
-  const shiftDefault = Number.isInteger(count) && count >= 1 && count <= 12 ? count : "";
+  const count = latest?.shiftCount ?? latest?.shifts?.length / halves;
+  const shiftDefault =
+    Number.isInteger(count) && count >= 1 && count <= 12 ? count : "";
   const selectOptions = (values, selected) =>
-    '<option value="" disabled' + (values.includes(Number(selected)) ? '' : ' selected') + '>Select…</option>' + options(values, selected);
+    '<option value="" disabled' +
+    (values.includes(Number(selected)) ? "" : " selected") +
+    ">Select…</option>" +
+    options(values, selected);
   let now = new Date();
   now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
   popup(
@@ -40,24 +48,19 @@ export function newGame(template) {
           selectOptions([5, 7, 9, 11], latest?.n) +
           "</select></label><label>Number of halves<select name=halves required>" +
           selectOptions([1, 2], halves) +
-          "</select></label><div class=row><label>Game minutes<input type=number name=total required min=1 max=180 value=\"" + esc(latest?.total ?? "") + "\"></label><label id=shiftCountLabel>Shifts per half<input type=number name=shiftCount required min=1 max=12 step=1 value=\"" + shiftDefault + "\"></label></div><p><span id=shiftPreview></span> Exclude halftime.</p><details><summary>Available players</summary>" +
-          state.team.roster
-            .map(
-              (x, i) =>
-                '<label style="display:block"><input checked type=checkbox name=p' +
-                i +
-                "> " +
-                esc(x) +
-                "</label>",
-            )
-            .join("") +
+          '</select></label><div class=row><label>Game minutes<input type=number name=total required min=1 max=180 value="' +
+          esc(latest?.total ?? "") +
+          '"></label><label id=shiftCountLabel>Shifts per half<input type=number name=shiftCount required min=1 max=12 step=1 value="' +
+          shiftDefault +
+          '"></label></div><p><span id=shiftPreview></span> Exclude halftime.</p><details><summary>Available players</summary>' +
+          controls(state.team.roster) +
           `</details><fieldset class=starts><legend>Choose your starting lineup</legend>
  <label><input type=radio name=opening value=smart> <b>Smart lineup</b><small>Saved roles and recent recorded minutes. Uncovered roles stay open.</small></label>
  <label><input type=radio name=opening value=previous> <b>Previous lineup</b><small>Copy available starters and formation.</small><select name=source></select></label>
  <label><input type=radio name=opening value=empty checked> <b>Start from scratch</b><small>Everyone starts on the bench.</small></label></fieldset>`),
     "Create lineup",
     (d) => {
-      let names = state.team.roster.filter((x, i) => d["p" + i]);
+      let names = state.team.roster.filter((x, i) => d["p" + i] !== "Out");
       if (
         !template &&
         (![5, 7, 9, 11].includes(+d.n) ||
@@ -72,7 +75,7 @@ export function newGame(template) {
         alert("Select enough players and a valid shift count (1–12).");
         return false;
       }
-      state.game = template
+      const next = template
         ? { ...copy(template), date: d.date, opp: d.opp }
         : build(
             d.date,
@@ -84,6 +87,11 @@ export function newGame(template) {
             +d.halves,
             +d.shiftCount,
           );
+      if (!template) {
+        for (const s of next.shifts) for (const slot of s.slots) slot.id = -1;
+        if (!configure(next, state.team.roster, d)) return false;
+      }
+      state.game = next;
       state.game.startTime = kickoffTime(d.startTime);
       if (!template)
         state.game.settings = {
@@ -93,7 +101,7 @@ export function newGame(template) {
       if (template) {
         delete state.game.live;
         state.game.createdAt = state.game.updatedAt = new Date().toISOString();
-        delete state.game.trials;
+        // A duplicate retains the source plan and its development assignments.
         delete state.game.playingTime;
         for (const s of state.game.shifts) {
           delete s.locked;
@@ -137,12 +145,19 @@ export function newGame(template) {
         opts.hidden = !opts.length;
         opts.onchange = () => (form.elements.opening.value = "previous");
       }
-      form.querySelector("details summary").textContent =
-        form.querySelectorAll("input[type=checkbox]:checked").length +
-        " available · Edit availability";
       const h = +form.elements.halves.value,
         n = +form.elements.shiftCount.value,
         total = +form.elements.total.value;
+      refresh(
+        form,
+        Array.from(
+          {
+            length:
+              n > 0 && n <= 12 && Number.isInteger(n) && total > 0 ? h * n : 0,
+          },
+          (_, i) => ({ start: (i * total) / (h * n) }),
+        ),
+      );
       form.querySelector("#shiftCountLabel").firstChild.textContent =
         h === 1 ? "Shifts per game" : "Shifts per half";
       form.querySelector("#shiftPreview").textContent =
@@ -168,6 +183,11 @@ export function details() {
     "Save",
     (d) => {
       state.game.date = d.date;
+      if (!template) {
+        for (const s of next.shifts) for (const slot of s.slots) slot.id = -1;
+        if (!configure(next, state.team.roster, d)) return false;
+      }
+      state.game = next;
       state.game.startTime = kickoffTime(d.startTime);
       state.game.opp = d.opp.trim();
       change();

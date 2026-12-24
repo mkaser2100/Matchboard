@@ -30,7 +30,7 @@ function enhance(){
   mins.querySelectorAll('progress').forEach((p,i)=>{p.dataset.level=minuteColor(p.value,p.max);p.setAttribute('aria-label',`${g.names[i]}: ${p.value} of ${p.max} minutes`);});
   const legend=el('div',null,'mb-minute-legend');
   for(const [level,label] of [['low','Under 62.5%'],['medium','62.5–<75%'],['high','75%+']]){const item=el('span',label);item.dataset.level=level;legend.append(item);}
-  mins.append(legend,el('small','Colors indicate share of match played, not target achievement.'));
+  mins.append(legend,el('small','Colors show the share of available minutes played.'));
  }
  const old=sections.find(s=>s.querySelector('h3')?.textContent==='Sub plan');
  if(!old)return;

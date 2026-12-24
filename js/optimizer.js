@@ -12,6 +12,19 @@ export function kind(p, r) {
 }
 // The effective target is shared by the planner and its review screen.
 export function minuteTarget(m, p) {
+  if (
+    m.settings.mode !== "Custom" &&
+    m.players.some((q) => q.absent?.some(Boolean))
+  )
+    return m.shifts.reduce(
+      (sum, s, t) =>
+        sum +
+        (p.absent?.[t]
+          ? 0
+          : ((s.end - s.start) * m.n) /
+            m.players.filter((q) => !q.absent?.[t]).length),
+      0,
+    );
   return m.settings.mode === "Custom"
     ? Number(p.target || 0)
     : m.players.length
@@ -162,6 +175,16 @@ export function hardIssues(m, rows) {
     S.forEach((s, t) => {
       const r = roleAt(s, rows[t] || [], i),
         k = kind(p, r);
+      if (p.absent?.[t]) {
+        endRest(t);
+        if (r)
+          add(
+            "absent-" + i + "-" + t,
+            p.name + " is unavailable in shift " + (t + 1),
+            [[i, t]],
+          );
+        return;
+      }
       if (!r && offStart < 0) offStart = t;
       if (r) endRest(t);
       if (k === "trial") trial.push(t);
@@ -182,7 +205,10 @@ export function hardIssues(m, rows) {
       );
     if (rotationPreferences(c).requireBothHalves)
       halves.forEach((times, h) => {
-        if (!times.some((t) => rows[t]?.includes(i)))
+        if (
+          times.some((t) => !p.absent?.[t]) &&
+          !times.some((t) => rows[t]?.includes(i))
+        )
           add(
             "half-" + i + "-" + h,
             p.name +
@@ -220,7 +246,11 @@ function possiblePlay(m, i, t) {
 export function rotationConflict(m) {
   const { players: P, shifts: S, settings: c, total, n } = m;
   const limit = restLimit(c);
-  if (S.length > limit && P.length > n * (limit + 1))
+  if (
+    !P.some((p) => p.absent?.some(Boolean)) &&
+    S.length > limit &&
+    P.length > n * (limit + 1)
+  )
     return (
       "With " +
       P.length +
@@ -232,8 +262,11 @@ export function rotationConflict(m) {
     );
   const halves = halfShifts(S, total, c.halves);
   if (rotationPreferences(c).requireBothHalves) {
-    for (let h = 0; h < 2; h++) {
-      if (halves[h].length * n < P.length)
+    for (let h = 0; h < halves.length; h++) {
+      if (
+        halves[h].length * n <
+        P.filter((p) => halves[h].some((t) => !p.absent?.[t])).length
+      )
         return (
           "There are too few lineup spots in the " +
           (h ? "second" : "first") +
@@ -248,6 +281,7 @@ export function rotationConflict(m) {
   P.forEach((p, i) => {
     const a = available[i];
     for (let t = 0; t + limit < S.length; t++) {
+      if (p.absent?.slice(t, t + limit + 1).some(Boolean)) continue;
       if (!a.slice(t, t + limit + 1).some(Boolean)) {
         problems.push(
           p.name +
@@ -263,7 +297,7 @@ export function rotationConflict(m) {
     }
     if (rotationPreferences(c).requireBothHalves)
       halves.forEach((times, h) => {
-        if (!times.some((t) => a[t]))
+        if (times.some((t) => !p.absent?.[t]) && !times.some((t) => a[t]))
           problems.push(
             p.name +
               " has no eligible, unlocked assignment in the " +
@@ -355,7 +389,7 @@ export function solve(model, highs, diagnostic = false) {
     P.map((p, i) =>
       s.roles.map((r, j) => {
         const k = kind(p, r);
-        if (k === "invalid") return null;
+        if (p.absent?.[t] || k === "invalid") return null;
         const v = "x" + t + "_" + i + "_" + j;
         binary.push(v);
         const back = C.backups && s.backups[j].includes(i);
@@ -439,6 +473,8 @@ export function solve(model, highs, diagnostic = false) {
       for (const [j, r] of s.roles.entries()) {
         const v = X[t][i][j],
           w = X[t - 1][i][prev.roles.indexOf(r)];
+        if (r === 1 && !keeperChangeAllowed(C, s, total) && !!v !== !!w)
+          rule([term(v || w)], "=", 0);
         if (!v) continue;
         if (r === 1 && !keeperChangeAllowed(C, s, total) && w)
           rule([term(v), term(w, -1)], "=", 0);
@@ -485,11 +521,12 @@ export function solve(model, highs, diagnostic = false) {
   for (const [i, p] of P.entries()) {
     if (rotationPreferences(C).requireBothHalves)
       for (const half of halves)
-        rule(
-          half.flatMap((t) => play(t, i)),
-          ">=",
-          1,
-        );
+        if (half.some((t) => !p.absent?.[t]))
+          rule(
+            half.flatMap((t) => play(t, i)),
+            ">=",
+            1,
+          );
     const mins = [],
       alt = [],
       trial = [],
@@ -512,7 +549,8 @@ export function solve(model, highs, diagnostic = false) {
         [restLimit(C), true],
         [C.run, false],
       ]) {
-        if (t < limit) continue;
+        if (t < limit || p.absent?.slice(t - limit, t + 1).some(Boolean))
+          continue;
         const window = times.slice(t - limit, t + 1).flatMap((h) => play(h, i));
         if (bench) rule(window, ">=", 1);
         else rule(window, "<=", limit, 10);

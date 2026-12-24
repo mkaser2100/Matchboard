@@ -50,9 +50,12 @@ function generate(m) {
       ?.querySelectorAll("input,select,button")
       .forEach((el) => (el.disabled = false));
   };
-  worker = new Worker(new URL("./solveWorker.js?v=coach23a", import.meta.url), {
-    type: "module",
-  });
+  worker = new Worker(
+    new URL("./solveWorker.js?v=availability1", import.meta.url),
+    {
+      type: "module",
+    },
+  );
   worker.onerror = () =>
     error(
       "Planner unavailable. Check the worker and HiGHS files in your deployment.",
@@ -367,6 +370,7 @@ export function matrix(proposed = null, m = model(), container = null) {
             esc(p.name) +
             "</th>" +
             S.map((s, t) => {
+              if (p.absent?.[t]) return "<td><small>Unavailable</small></td>";
               const r = getRole(s, rows[t], i),
                 k = kind(p, r),
                 reason = conflicts.get(i + "," + t);
@@ -549,6 +553,7 @@ export function matrix(proposed = null, m = model(), container = null) {
           old < 0
             ? []
             : m.players.flatMap((q, j) =>
+                !q.absent?.[t] &&
                 !row.includes(j) &&
                 !label(s, j) &&
                 kind(q, s.roles[old]) !== "invalid"

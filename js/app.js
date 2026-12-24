@@ -1,3 +1,5 @@
+import { renderRoster } from "./roles.js";
+import { present, notes, editAvailability } from "./availability.js";
 import { kickoffTime, scheduledDate, formatKickoff } from "./schedule.js";
 import { gamesHome, complete, syncOpening, bindBench } from "./coaching.js";
 import { gameDay } from "./gameDay.js";
@@ -111,42 +113,6 @@ function teamNavigation(tab) {
         )
         .join("")}
     </div>`;
-}
-function renderRoster() {
-  const team = state.team,
-    game = state.game;
-  const key = (name) => String(name).trim().toLowerCase();
-  const included = new Set((game?.names || []).map(key));
-  const gameInfo = game
-    ? `<small>${esc(scheduledDate(game))} · ${game.n}v${game.n}${game.opp ? " · vs " + esc(game.opp) : ""}</small>`
-    : "";
-  const savedRole = (name) => {
-    if (!game) return "";
-    const id = game.n + ":" + name;
-    const profile = game.profiles?.[id] ?? team.profiles?.[id];
-    const dev = game.trials?.[id];
-    const parts = [];
-    if (profile?.main) parts.push("Primary #" + profile.main);
-    if (profile?.alt || profile?.alt2)
-      parts.push(
-        "Secondary " +
-          [profile.alt, profile.alt2]
-            .filter(Boolean)
-            .map((n) => "#" + n)
-            .join(", "),
-      );
-    if (dev) parts.push("Development #" + dev);
-    if (profile?.gk) parts.push("GK eligible");
-    return parts.length
-      ? '<small class="roster-roles">' + esc(parts.join(" · ")) + "</small>"
-      : "";
-  };
-  main.innerHTML = `<section class="team-roster-page"><div class="team-section-heading"><div><h2>Roster</h2><small>${team.roster.length} players</small></div>
-      <button class="primary" data-action="roster">Edit roster</button></div>
-      ${game ? `<div class="roster-context"><div><strong>Current game</strong>${gameInfo}</div><div class="roster-actions"><button data-action="resumeGame">Back to game</button><button data-action="rotate">Edit player roles</button></div></div>` : ""}
-      <div class="roster-list">${team.roster.map((name, i) => `<div class="roster-row"><div><strong>${esc(name)}</strong>${savedRole(name)}</div>${game ? (included.has(key(name)) ? '<small class="roster-included">In game</small>' : `<button data-action="addToGame" data-index="${i}">+ Add to game</button>`) : ""}</div>`).join("")}</div>
-      ${!game ? '<p class="roster-note">Open a game to set preferred positions and development priorities in Build sub plan.</p>' : ""}
-      </section>`;
 }
 function menu(title, items) {
   return `<details class="menu"><summary>${title}</summary><div>${items
@@ -289,12 +255,13 @@ export function draw() {
     a = day && state.game.live ? state.game.live.current.slots : s.slots;
   const g = state.game;
   main.innerHTML = `<div class="row heading"><button data-action=games>‹ Games</button><div><h2>${g.opp ? "vs " + esc(g.opp) : "Game plan"}</h2>
-    <small>${esc(scheduledDate(g))} · ${g.n}v${g.n} · ${g.total} min · ${g.names.length} available</small></div>
+    <small>${esc(scheduledDate(g))} · ${g.n}v${g.n} · ${g.total} min · ${g.names.filter((_, i) => present(g, i, g.shifts[0])).length} at kickoff</small></div>
     ${menu("•••", [
       ["newGame", "+ New game"],
       ["details", "Edit game details"],
       ["playingTime", "Playing time"],
       ["rosterView", "Roster"],
+      ["roster", "Edit team roster"],
       ["kit", "Customize jerseys"],
       ["duplicate", "Duplicate game"],
       ["print", "Print"],
@@ -354,16 +321,18 @@ export function draw() {
             "</small></button>",
         )
         .join("") +
-      '</div><p id=hint>Drag to position · Tap to swap or assign backups</p></div><aside><section><button class="editRoster" data-action="roster">Edit roster</button><h3>Bench · ' +
-      (g.names.length - a.filter((p) => p.id >= 0).length) +
+      '</div><p id=hint>Drag to position · Tap to swap or assign backups</p></div><aside><section><button class="editRoster" data-action="editAvailability">Edit availability</button><h3>Bench · ' +
+      (g.names.filter((_, i) => present(g, i, s)).length -
+        a.filter((p) => p.id >= 0).length) +
       "</h3>" +
       state.game.names
         .flatMap((x, j) =>
-          a.some((p) => p.id === j)
+          !present(g, j, s) || a.some((p) => p.id === j)
             ? []
             : [`<button data-bench="${j}">${esc(x)}</button>`],
         )
         .join("") +
+      notes(g) +
       benchOptions() +
       `<div class=nextStep>${!ready ? "<p>Tap a jersey or drag a bench player to fill every open position.</p>" : g.unplanned ? "<small>Generate a plan to see projected minutes.</small>" : ""}
     <button class="primary wide" data-action=subTab>${hasDraft() ? "Review draft" : g.unplanned ? "Build sub plan →" : "Review sub plan →"}</button>
@@ -377,7 +346,8 @@ export function draw() {
                 "<div class=stat><span>" +
                 nameOf(i) +
                 '</span><progress max="' +
-                state.game.total +
+                ((g.windows?.["@" + g.names[i]]?.[1] ?? g.total) -
+                  (g.windows?.["@" + g.names[i]]?.[0] ?? 0)) +
                 '" value="' +
                 v +
                 '"></progress><b>' +
@@ -459,6 +429,7 @@ Object.assign(screens, {
 connect();
 
 const actions = {
+  editAvailability,
   gameMenu,
   kickoff: (i) => {
     openHistoryGame(i);

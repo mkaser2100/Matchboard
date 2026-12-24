@@ -1,3 +1,4 @@
+import { present } from "./availability.js";
 import {
   main,
   state,
@@ -9,7 +10,7 @@ import {
   roleFor,
 } from "./shared.js";
 import { change } from "./supabase.js";
-import { shiftChanges } from "./matchView.js?v=coach23a";
+import { shiftChanges } from "./matchView.js?v=availability1";
 
 export function elapsed(g, now = Date.now()) {
   const l = g.live;
@@ -175,7 +176,7 @@ export function gameDay() {
       l.current.slots
         .map(
           (p, i) =>
-            `<label>#${positionNumber(i, l.current)}<select name="slot${i}">${g.names.map((n, j) => `<option value="${j}" ${p.id === j ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>`,
+            `<label>#${positionNumber(i, l.current)}<select name="slot${i}">${g.names.map((n, j) => (!present(g, j, g.shifts[l.index]) ? "" : `<option value="${j}" ${p.id === j ? "selected" : ""}>${esc(n)}</option>`)).join("")}</select></label>`,
         )
         .join("") +
         "<p>Changes take effect now. Future shifts stay as planned.</p>",
