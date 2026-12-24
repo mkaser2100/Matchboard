@@ -120,7 +120,7 @@ export function review(m, rows) {
       if (r) min += d;
       if (k === "trial") trials++;
       if (k === "secondary") alts++;
-      if (r) {
+      if (r && r !== 1) {
         if (!on) runStart = t;
         on++;
         if (on > maxOn) {
@@ -146,11 +146,11 @@ export function review(m, rows) {
     if (maxOn > c.run)
       rotation.push({
         i,
-        t: maxStart,
-        title: p.name + " · playing streak",
+        t: maxStart + c.run,
+        title: p.name + " · outfield playing streak",
         detail:
-          plural(maxOn, "consecutive shift") +
-          " on; goal " +
+          plural(maxOn, "consecutive outfield shift") +
+          "; goal " +
           c.run +
           ". Consider a rest where coverage allows.",
       });
