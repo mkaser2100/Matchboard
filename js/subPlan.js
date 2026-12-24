@@ -44,9 +44,16 @@ function generate(m) {
   const error = (msg) => {
     worker?.terminate();
     worker = null;
-    box.textContent =
-      msg +
-      "\nView shifts & locks to inspect conflicts in your current lineup.";
+    box.textContent = msg;
+    // Offer manual editing only when it helps recover from a failed plan.
+    const inspect = document.createElement("button");
+    inspect.type = "button";
+    inspect.textContent = "Review shifts and locks";
+    inspect.onclick = () => {
+      modal.close();
+      screens.grid();
+    };
+    box.append(document.createElement("br"), inspect);
     $("#profiles")
       ?.querySelectorAll("input,select,button")
       .forEach((el) => (el.disabled = false));
