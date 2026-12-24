@@ -1,6 +1,6 @@
 // Explain minute deviations using conservative, provable capacity bounds.
 // No roster changes or solver relaxations are made here.
-import { kind, minuteTarget, requiredKeeper, restLimit } from "./optimizer.js";
+import { kind, minuteTarget, requiredKeeper, restLimit, flexibleSecondaryCap } from "./optimizer.js";
 
 export const fmtMin = (value) =>
   Number((Math.abs(value) < 0.0001 ? 0 : value).toFixed(1)).toString();
@@ -27,7 +27,7 @@ function capacity(m, player, roles) {
     minutes +
     secondary
       .sort((a, b) => b - a)
-      .slice(0, Math.max(0, m.settings.cap ?? m.shifts.length))
+      .slice(0, Math.max(0, flexibleSecondaryCap(m.settings) ? m.shifts.length : (m.settings.cap ?? m.shifts.length)))
       .reduce((a, b) => a + b, 0)
   );
 }
@@ -109,7 +109,7 @@ export function minuteReview(m, rows, totals) {
       const upper = capacity(m, p, roles);
       if (upper < goal - 0.001)
         reasons.push(
-          "Approved roles and the secondary-shift limit allow at most " +
+          "Approved roles and applicable position limits allow at most " +
             fmtMin(upper) +
             " min.",
         );

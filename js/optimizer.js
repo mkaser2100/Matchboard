@@ -62,6 +62,10 @@ export function rotationPreferences(c = {}) {
     subs: Math.max(0, Number.isInteger(c.subs) ? c.subs : 4),
   };
 }
+// Competitive prioritizes primary roles without overriding mandatory participation.
+export function flexibleSecondaryCap(c) {
+  return c.cap === 1 && c.primary === 90;
+}
 export function restLimit(c) {
   const r = rotationPreferences(c);
   return r.allowConsecutiveRests ? r.rest : 1;
@@ -196,7 +200,7 @@ export function hardIssues(m, rows) {
       if (k === "secondary" || k === "trial") alt.push(t);
     });
     endRest(S.length);
-    if (alt.length > c.cap)
+    if (!flexibleSecondaryCap(c) && alt.length > c.cap)
       add(
         "cap-" + i,
         p.name + " exceeds the secondary limit.",
@@ -563,7 +567,7 @@ export function solve(model, highs, diagnostic = false) {
     }
     if (!mins.length)
       fail(p.name + " has no approved role in these formations.");
-    if (alt.length) rule(alt, "<=", C.cap);
+    if (alt.length) rule(alt, "<=", C.cap, flexibleSecondaryCap(C) ? 120 : 0);
     if (p.dev && trial.length) {
       rule(trial, "<=", 1);
       rule(trial, ">=", 1, 2000);
