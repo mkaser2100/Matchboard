@@ -5,7 +5,6 @@ import {
   screens,
   copy,
   popup,
-  options,
   state,
   modal,
   esc,
@@ -15,55 +14,105 @@ import {
 import { change, undoable } from "./supabase.js";
 import { prepare } from "./coaching.js";
 import { build } from "./lineup.js";
-export function newGame(template) {
-  // Prefer the most recently created game, not the most recently edited.
-  const latest = state.team.games.reduce((best, game) => {
+const formats = [5, 7, 9, 11];
+
+// Use creation order (not edit timestamps or kickoff date) for recurring setups.
+function latestGame(team, format) {
+  return team.games.filter(g => !format || +g.n === format).reduce((best, game) => {
     if (!best) return game;
     const created = Date.parse(game.createdAt || "");
     const previous = Date.parse(best.createdAt || "");
     return Number.isFinite(created) &&
-      (!Number.isFinite(previous) || created > previous)
-      ? game
-      : best;
+      (!Number.isFinite(previous) || created > previous) ? game : best;
   }, null);
-  const halves = latest ? (Number(latest.halves) === 1 ? 1 : 2) : "";
-  const count = latest?.shiftCount ?? latest?.shifts?.length / halves;
-  const shiftDefault =
-    Number.isInteger(count) && count >= 1 && count <= 12 ? count : "";
-  const selectOptions = (values, selected) =>
-    '<option value="" disabled' +
-    (values.includes(Number(selected)) ? "" : " selected") +
-    ">Select…</option>" +
-    options(values, selected);
-  let now = new Date();
-  now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+}
+function gameSettings(game) {
+  if (!game) return {};
+  const halves = +game.halves === 1 ? 1 : 2;
+  const count = game.shiftCount ?? game.shifts?.length / halves;
+  return {
+    halves,
+    total: +game.total >= 1 && +game.total <= 180 ? +game.total : "",
+    shiftCount: Number.isInteger(+count) && +count >= 1 && +count <= 12 ? +count : "",
+  };
+}
+function defaultsFor(team, format) {
+  const saved = team.gameSetupPreferences?.[format];
+  return saved || gameSettings(latestGame(team, format));
+}
+const selectOptions = (values, selected, label = String) =>
+  '<option value="" disabled' +
+  (values.includes(Number(selected)) ? "" : " selected") +
+  '>Select…</option>' +
+  values.map(v => '<option value="' + v + '"' + (+selected === v ? " selected" : "") + '>' + esc(label(v)) + '</option>').join("");
+
+export function newGame(template) {
+  const team = state.team;
+  const latest = latestGame(team);
+  const initialFormat = latest?.n ?? team.lastGameFormat;
+  const defaults = defaultsFor(team, initialFormat);
+  const today = new Date();
+  today.setMinutes(today.getMinutes() - today.getTimezoneOffset());
+  const methodText = {
+    smart: "Suggest starters using saved positions and recent recorded minutes.",
+    previous: "Reuse the formation and available starters from a previous game.",
+    empty: "Begin with an empty formation and manually assign players.",
+  };
+  const formHtml = `
+    <div class="ng-main">
+      <div class="ng-details">
+        <label>Game date<input required type="date" name="date" value="${today.toISOString().slice(0, 10)}"></label>
+        <label>Start time · optional<input type="time" name="startTime"></label>
+        <label>Opponent · optional<input name="opp" maxlength="80" placeholder="Enter opponent"></label>
+      </div>
+      ${template ? "" : `
+        <div class="ng-settings">
+          <h3>Game settings</h3>
+          <div class="ng-settings-grid">
+            <label>Format<select name="n" required>${selectOptions(formats, initialFormat, n => n + "v" + n)}</select></label>
+            <label>Halves<select name="halves" required>${selectOptions([1, 2], defaults.halves)}</select></label>
+            <label>Game minutes<input type="number" name="total" required min="1" max="180" value="${esc(defaults.total ?? "")}"></label>
+            <label id="shiftCountLabel">Shifts per half<input type="number" name="shiftCount" required min="1" max="12" step="1" value="${esc(defaults.shiftCount ?? "")}"></label>
+          </div>
+          <p id="shiftPreview" aria-live="polite"></p>
+        </div>
+        <button type="button" class="ng-availability" id="ngAvailability">
+          <span class="ng-availability-copy"><strong>Player availability</strong><small id="ngAttendanceSummary"></small></span>
+          <span class="ng-edit">Edit <span aria-hidden="true">›</span></span>
+        </button>
+        <fieldset class="ng-methods">
+          <legend>Starting lineup</legend>
+          <div class="ng-segments">
+            <label><input type="radio" name="opening" value="smart"><span>Smart lineup</span></label>
+            <label><input type="radio" name="opening" value="previous"><span>Previous lineup</span></label>
+            <label><input type="radio" name="opening" value="empty" checked><span>From scratch</span></label>
+          </div>
+          <p id="ngMethodHint"></p>
+          <label id="ngSource" hidden>Previous game<select name="source"></select></label>
+        </fieldset>
+      `}
+    </div>
+    ${template ? "" : `
+      <div class="ng-attendance" hidden>
+        <small>Choose which players can play, and when.</small>
+        <p id="ngAttendanceNotice" hidden></p>
+        ${controls(team.roster)}
+      </div>
+    `}
+    <div class="ng-footer"><button type="button" id="ngCancel">Cancel</button></div>
+    ${template ? "" : '<div class="ng-attendance-footer" hidden><button type="button" id="ngBack">Cancel</button><button type="button" class="primary" id="ngDone">Done</button></div>'}
+  `;
   popup(
     template ? "Copy game" : "New game",
-    '<label>Game date<input required type=date name=date value="' +
-      now.toISOString().slice(0, 10) +
-      '"></label><label>Start time · optional<input type=time name=startTime></label><label>Opponent · optional<input name=opp maxlength=80></label>' +
-      (template
-        ? ""
-        : "<label>Players per side<select name=n required>" +
-          selectOptions([5, 7, 9, 11], latest?.n) +
-          "</select></label><label>Number of halves<select name=halves required>" +
-          selectOptions([1, 2], halves) +
-          '</select></label><div class=row><label>Game minutes<input type=number name=total required min=1 max=180 value="' +
-          esc(latest?.total ?? "") +
-          '"></label><label id=shiftCountLabel>Shifts per half<input type=number name=shiftCount required min=1 max=12 step=1 value="' +
-          shiftDefault +
-          '"></label></div><p><span id=shiftPreview></span> Exclude halftime.</p><details><summary>Available players</summary>' +
-          controls(state.team.roster) +
-          `</details><fieldset class=starts><legend>Choose your starting lineup</legend>
- <label><input type=radio name=opening value=smart> <b>Smart lineup</b><small>Saved roles and recent recorded minutes. Uncovered roles stay open.</small></label>
- <label><input type=radio name=opening value=previous> <b>Previous lineup</b><small>Copy available starters and formation.</small><select name=source></select></label>
- <label><input type=radio name=opening value=empty checked> <b>Start from scratch</b><small>Everyone starts on the bench.</small></label></fieldset>`),
-    "Create lineup",
+    formHtml,
+    template ? "Copy game" : "Create game",
     (d) => {
-      let names = state.team.roster.filter((x, i) => d["p" + i] !== "Out");
+      if (state.team !== team) return false;
+      if (!template && !modal.querySelector(".ng-attendance").hidden) return false;
+      const names = team.roster.filter((x, i) => d["p" + i] !== "Out");
       if (
         !template &&
-        (![5, 7, 9, 11].includes(+d.n) ||
+        (!formats.includes(+d.n) ||
           ![1, 2].includes(+d.halves) ||
           !(+d.total >= 1 && +d.total <= 180) ||
           names.length < +d.n ||
@@ -76,99 +125,152 @@ export function newGame(template) {
         return false;
       }
       const next = template
-        ? { ...copy(template), date: d.date, opp: d.opp }
-        : build(
-            d.date,
-            d.opp.trim(),
-            +d.n,
-            +d.total,
-            +d.total / +d.halves / +d.shiftCount,
-            names,
-            +d.halves,
-            +d.shiftCount,
-          );
+        ? { ...copy(template), date: d.date, opp: d.opp.trim() }
+        : build(d.date, d.opp.trim(), +d.n, +d.total,
+            +d.total / +d.halves / +d.shiftCount, names, +d.halves, +d.shiftCount);
       if (!template) {
         for (const s of next.shifts) for (const slot of s.slots) slot.id = -1;
-        if (!configure(next, state.team.roster, d)) return false;
+        if (!configure(next, team.roster, d)) return false;
       }
       state.game = next;
       state.game.startTime = kickoffTime(d.startTime);
-      if (!template)
-        state.game.settings = {
-          ...state.team.rotationPreferences?.[state.game.n],
-        };
-      if (!template) prepare(state.game, d.opening, +d.source);
-      if (template) {
+      if (!template) {
+        state.game.settings = { ...team.rotationPreferences?.[state.game.n] };
+        prepare(state.game, d.opening, +d.source);
+      } else {
         delete state.game.live;
         state.game.createdAt = state.game.updatedAt = new Date().toISOString();
-        // A duplicate retains the source plan and its development assignments.
         delete state.game.playingTime;
         for (const s of state.game.shifts) {
           delete s.locked;
           delete s.locks;
         }
       }
-      state.team.games.unshift(state.game);
+      team.gameSetupPreferences = {
+        ...team.gameSetupPreferences,
+        [next.n]: gameSettings(next),
+      };
+      team.lastGameFormat = next.n;
+      team.games.unshift(state.game);
       state.shiftIndex = 0;
       change();
       window.scrollTo(0, 0);
     },
   );
-  if (!template) {
-    const form = modal.querySelector("form");
-    let format;
-    const update = () => {
-      const size = +form.elements.n.value;
-      if (size !== format) {
-        format = size;
-        const opts = form.elements.source;
-        opts.replaceChildren();
-        state.team.games.forEach((g, i) => {
-          if (g.n === size)
-            opts.add(
-              new Option(
-                scheduledDate(g) +
-                  " · " +
-                  (g.opp || "Game") +
-                  " · " +
-                  formatGameTimestamp(g.updatedAt),
-                i,
-              ),
-            );
-        });
-        const smart = !!state.team.roster.some(
-          (name) => state.team.profiles?.[size + ":" + name]?.main,
-        );
-        form.elements.opening.value = smart ? "smart" : "empty";
-        form.querySelector("[value=smart]").disabled = !smart;
-        form.querySelector("[value=previous]").disabled = !opts.length;
-        opts.hidden = !opts.length;
-        opts.onchange = () => (form.elements.opening.value = "previous");
-      }
-      const h = +form.elements.halves.value,
-        n = +form.elements.shiftCount.value,
-        total = +form.elements.total.value;
-      refresh(
-        form,
-        Array.from(
-          {
-            length:
-              n > 0 && n <= 12 && Number.isInteger(n) && total > 0 ? h * n : 0,
-          },
-          (_, i) => ({ start: (i * total) / (h * n) }),
-        ),
-      );
-      form.querySelector("#shiftCountLabel").firstChild.textContent =
-        h === 1 ? "Shifts per game" : "Shifts per half";
-      form.querySelector("#shiftPreview").textContent =
-        h > 0 && total > 0 && n > 0 && Number.isInteger(n)
-          ? `${clock(total / h / n)} per shift (approx. to nearest second) · ${h * n} total shifts.`
-          : "Enter a valid duration and shift count.";
-    };
-    form.addEventListener("input", update);
-    form.addEventListener("change", update);
-    update();
+  const form = modal.querySelector("form");
+  form.classList.add("ng-form");
+  const header = form.firstElementChild;
+  header.classList.add("ng-header");
+  const footer = form.querySelector(".ng-footer");
+  const createButton = form.querySelector(":scope > button.primary");
+  footer.append(createButton);
+  form.querySelector("#ngCancel").onclick = () => modal.close();
+  if (template) return;
+
+  const fields = form.elements;
+  const mainView = form.querySelector(".ng-main");
+  const attendance = form.querySelector(".ng-attendance");
+  const attendanceFooter = form.querySelector(".ng-attendance-footer");
+  const edit = form.querySelector("#ngAvailability");
+  const notice = form.querySelector("#ngAttendanceNotice");
+  const title = header.querySelector("h2");
+  const close = header.querySelector("button");
+  const drafts = new Map();
+  let format, snapshot;
+
+  function updateSummary() {
+    let available = 0, partial = 0, out = 0;
+    for (const row of form.querySelectorAll(".att")) {
+      const v = row.querySelector("select").value;
+      if (v === "Available") available++;
+      else if (v === "Out") out++;
+      else partial++;
+    }
+    form.querySelector("#ngAttendanceSummary").textContent =
+      !partial && !out
+        ? available + " of " + team.roster.length + " available for the full game"
+        : available + " full game · " + partial + " partial · " + out + " out";
   }
+
+  function update() {
+    const size = +fields.n.value;
+    if (size !== format) {
+      if (format) drafts.set(format, {
+        halves: fields.halves.value, total: fields.total.value, shiftCount: fields.shiftCount.value,
+      });
+      format = size;
+      const settings = drafts.get(size) || defaultsFor(team, size);
+      for (const key of ["halves", "total", "shiftCount"])
+        fields[key].value = settings[key] ?? "";
+      const opts = fields.source;
+      opts.replaceChildren();
+      team.games.forEach((g, i) => {
+        if (+g.n === size) opts.add(new Option(
+          scheduledDate(g) + " · " + (g.opp || "Game") + " · " + formatGameTimestamp(g.updatedAt), i));
+      });
+      const smart = !!team.roster.some(name => team.profiles?.[size + ":" + name]?.main);
+      fields.opening.value = smart ? "smart" : "empty";
+      form.querySelector("[value=smart]").disabled = !smart;
+      form.querySelector("[value=previous]").disabled = !opts.length;
+    }
+    const h = +fields.halves.value, n = +fields.shiftCount.value, total = +fields.total.value;
+    const valid = [1, 2].includes(h) && Number.isInteger(n) && n >= 1 && n <= 12 &&
+      total >= 1 && total <= 180 && total * 60 / h >= n;
+    const shifts = Array.from({ length: valid ? h * n : 0 },
+      (_, i) => ({ start: i * total / (h * n) }));
+    refresh(form, shifts);
+    form.querySelector("#shiftCountLabel").firstChild.textContent = h === 1 ? "Shifts per game" : "Shifts per half";
+    form.querySelector("#shiftPreview").textContent = valid
+      ? (h === 2 ? clock(total / 2) + " per half · " : "") +
+        clock(total / h / n) + " per shift · " + h * n + " total shifts" + (h === 2 ? " · Excludes halftime" : "")
+      : "Enter game minutes and number of shifts.";
+    notice.hidden = shifts.length > 1;
+    notice.textContent = "Set at least two shifts in Game settings to select a late arrival or early departure.";
+    form.querySelector("#ngSource").hidden = fields.opening.value !== "previous";
+    form.querySelector("#ngMethodHint").textContent = methodText[fields.opening.value] || "";
+    updateSummary();
+  }
+  function showAttendance(open, keep = true) {
+    if (open) snapshot = [...form.querySelectorAll(".att")].map(row =>
+      [...row.querySelectorAll("select")].map(el => el.value));
+    else if (!keep && snapshot) {
+      form.querySelectorAll(".att").forEach((row, i) => {
+        row.querySelector("select").value = snapshot[i][0];
+      });
+      update();
+      form.querySelectorAll(".att").forEach((row, i) => {
+        row.querySelectorAll("select")[1].value = snapshot[i][1];
+      });
+    }
+    mainView.hidden = footer.hidden = open;
+    attendance.hidden = attendanceFooter.hidden = !open;
+    title.textContent = open ? "Player availability" : "New game";
+    updateSummary();
+    if (open) attendance.querySelector("select")?.focus();
+    else edit.focus();
+  }
+  edit.onclick = () => showAttendance(true);
+  form.querySelector("#ngBack").onclick = () => showAttendance(false, false);
+  form.querySelector("#ngDone").onclick = () => showAttendance(false);
+  close.addEventListener("click", e => {
+    if (!attendance.hidden) {
+      e.stopPropagation();
+      showAttendance(false, false);
+    }
+  });
+  const cancel = e => {
+    if (!attendance.hidden) {
+      e.preventDefault();
+      showAttendance(false, false);
+    }
+  };
+  modal.addEventListener("cancel", cancel);
+  modal.addEventListener("close", () => modal.removeEventListener("cancel", cancel), { once: true });
+  form.addEventListener("change", update);
+  form.addEventListener("input", e => {
+    if (e.target.matches('[name="total"],[name="shiftCount"]')) update();
+  });
+  update();
 }
 export function details() {
   popup(
@@ -183,11 +285,6 @@ export function details() {
     "Save",
     (d) => {
       state.game.date = d.date;
-      if (!template) {
-        for (const s of next.shifts) for (const slot of s.slots) slot.id = -1;
-        if (!configure(next, state.team.roster, d)) return false;
-      }
-      state.game = next;
       state.game.startTime = kickoffTime(d.startTime);
       state.game.opp = d.opp.trim();
       change();
