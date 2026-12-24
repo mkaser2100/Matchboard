@@ -8,30 +8,31 @@
 <link rel="stylesheet" href="./css/matchView.css?v=coach23a" />
 <link rel="stylesheet" href="./css/playingTime.css?v=coach23a" />
 <link rel="stylesheet" href="./css/workspaceNav.css?v=kickoff23a" />
+<style>.att{display:grid;grid-template-columns:1fr 1.4fr 1.2fr;gap:6px;align-items:center;margin:7px 0}.att select{min-width:0;width:100%;padding:7px}.att [hidden]{display:none}@media(max-width:480px){.att{grid-template-columns:1fr 1.4fr}.att select:last-child{grid-column:2}}</style>
 <script type="importmap">
 {
   "imports": {
     "./js/schedule.js": "./js/schedule.js?v=kickoff23a",
-    "./js/playingTime.js": "./js/playingTime.js?v=kickoff23a",
-    "./js/coaching.js": "./js/coaching.js?v=kickoff23a",
-    "./js/app.js": "./js/app.js?v=kickoff23a",
+    "./js/playingTime.js": "./js/playingTime.js?v=availability1",
+    "./js/coaching.js": "./js/coaching.js?v=availability1",
+    "./js/app.js": "./js/app.js?v=availability1",
     "./js/formations.js": "./js/formations.js?v=coach23a",
-    "./js/games.js": "./js/games.js?v=defaults23a",
+    "./js/games.js": "./js/games.js?v=availability1",
     "./js/jerseys.js": "./js/jerseys.js?v=coach23a",
-    "./js/lineup.js": "./js/lineup.js?v=coach23c",
-    "./js/minuteReview.js": "./js/minuteReview.js?v=coach23a",
-    "./js/optimizer.js": "./js/optimizer.js?v=coach23a",
-    "./js/playerProfiles.js": "./js/playerProfiles.js?v=coach23a",
+    "./js/lineup.js": "./js/lineup.js?v=availability1",
+    "./js/minuteReview.js": "./js/minuteReview.js?v=availability1",
+    "./js/optimizer.js": "./js/optimizer.js?v=availability1",
+    "./js/playerProfiles.js": "./js/playerProfiles.js?v=availability1",
     "./js/shared.js": "./js/shared.js?v=coach23a",
-    "./js/solveWorker.js": "./js/solveWorker.js?v=coach23a",
-    "./js/subPlan.js": "./js/subPlan.js?v=coach23a",
+    "./js/solveWorker.js": "./js/solveWorker.js?v=availability1",
+    "./js/subPlan.js": "./js/subPlan.js?v=availability1",
     "./js/substitutions.js": "./js/substitutions.js?v=coach23a",
     "./js/supabase.js": "./js/supabase.js?v=coach23a",
-    "./js/teams.js": "./js/teams.js?v=coach23c",
-    "./js/app.js?v=smart1": "./js/app.js?v=kickoff23a",
-    "./js/teams.js?v=bench2": "./js/teams.js?v=coach23c",
-    "./js/lineup.js?v=smart1": "./js/lineup.js?v=coach23c",
-    "./js/games.js?v=smart1": "./js/games.js?v=defaults23a",
+    "./js/teams.js": "./js/teams.js?v=availability1",
+    "./js/app.js?v=smart1": "./js/app.js?v=availability1",
+    "./js/teams.js?v=bench2": "./js/teams.js?v=availability1",
+    "./js/lineup.js?v=smart1": "./js/lineup.js?v=availability1",
+    "./js/games.js?v=smart1": "./js/games.js?v=availability1",
     "./js/substitutions.js?v=smart1": "./js/substitutions.js?v=coach23a"
   }
 }
@@ -90,7 +91,7 @@
 <script type="module">
 import('./js/app.js').then(function () {
   if (document.getElementById('startup-message')) window.matchboardStartupError(new Error('Homepage did not render.'));
-  import('./js/matchView.js?v=coach23a').then(m => m.installMatchView()).catch(e => console.error('Match view enhancement:', e));
+  import('./js/matchView.js?v=availability1').then(m => m.installMatchView()).catch(e => console.error('Match view enhancement:', e));
 }).catch(window.matchboardStartupError);
 </script>
 <script nomodule>window.matchboardStartupError(new Error('This browser does not support JavaScript modules.'));</script>
