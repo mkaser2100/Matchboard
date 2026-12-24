@@ -992,3 +992,15 @@ nav button {
 #profiles .rotation-choices button[aria-pressed=true] strong::after {content:" ✓";color:var(--mint);}
 #profiles .rotation-choices small {display:block;color:var(--muted);font-weight:normal;}
 @media(max-width:600px){#profiles .rotation-choices{grid-template-columns:1fr;}#profiles .rotation-choices button{min-height:60px;}}
+#profiles .plan-section {border:1px solid var(--edge);border-radius:14px;padding:14px;margin:12px 0;}
+#profiles .plan-section h3 {margin:0 0 4px;}
+#profiles .plan-section p {color:var(--muted);margin:4px 0 12px;}
+#profiles [hidden] {display:none!important;}
+#profiles .plan-stats {display:grid;grid-template-columns:repeat(3,1fr);gap:8px;background:var(--bg);border-radius:12px;padding:12px;text-align:center;}
+#profiles .plan-stats b {display:block;color:var(--mint);font-size:24px;}
+#profiles .plan-stats small {display:block;color:var(--muted);font-weight:normal;}
+#profiles .plan-section .prefs {margin-top:12px;}
+#profiles .plan-section .playing-rules {border:0;padding:0;}
+#profiles .plan-section .playing-rules label.inline {padding:9px 0;}
+#profiles details:not(.show-targets) table th:last-child,#profiles details:not(.show-targets) table td:last-child {display:none;}
+#profiles .plan-section details {margin-top:12px;}
