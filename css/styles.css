@@ -1004,3 +1004,7 @@ nav button {
 #profiles .plan-section .playing-rules label.inline {padding:9px 0;}
 #profiles details:not(.show-targets) table th:last-child,#profiles details:not(.show-targets) table td:last-child {display:none;}
 #profiles .plan-section details {margin-top:12px;}
+
+.minute-allocation[hidden]{display:none!important}.minute-allocation{display:grid;gap:12px}.allocation-list{display:grid;gap:0}.allocation-row{display:grid;grid-template-columns:minmax(0,1fr) 44px 85px 44px;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid #29394d}.allocation-row small{display:block}.allocation-row input{text-align:center;width:100%;min-width:0}.allocation-row button{min-height:44px;font-size:1.2rem}.allocation-row strong{overflow-wrap:anywhere}
+
+.allocation-budget::after{content:"";display:block;height:5px;margin-top:9px;border-radius:5px;background:linear-gradient(to right,#5ceac1 var(--allocated),#29394d var(--allocated));}
