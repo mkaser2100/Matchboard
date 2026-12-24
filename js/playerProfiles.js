@@ -101,7 +101,7 @@ export function model(from) {
       target: 0,
       ...saved,
       absent: g.shifts.map((s) => !present(g, i, s)),
-      dev: g.settings?.development === false ? 0 : g.trials?.[key] || 0,
+      dev: g.trials?.[key] || 0,
     };
   });
   return {
@@ -257,7 +257,7 @@ export function profileForm(build) {
     label +
     "</label>";
   panel(
-    "Build sub plan",
+    "Build rotation plan",
     '<form id="profiles"><p>Review suggested roles before building. #4/5 and #2/3 are interchangeable. A development pick aims for one shift there, counts toward the secondary limit and can be saved to the roster. Mandatory rotation rules take priority.</p>' +
       '<div class="minute-settings"><label>Minutes strategy' +
       choice("mode", C.mode, ["Balanced", "Equal", "Custom"]) +
@@ -305,14 +305,14 @@ export function profileForm(build) {
       '<div class="playing-rules"><h3>Playing time rules</h3>' +
       check(
         "allowConsecutiveRests",
-        "Allow consecutive rests",
-        C.allowConsecutiveRests,
+        "Avoid back-to-back bench shifts",
+        !C.allowConsecutiveRests,
       ) +
       check(
         "requireBothHalves",
         count === 1
           ? "Require playing time for every player"
-          : "Require playing time in both halves",
+          : "Everyone plays in both halves",
         C.requireBothHalves,
       ) +
       '<div class="prefs"><label id="restLabel">Maximum consecutive rests' +
@@ -327,7 +327,7 @@ export function profileForm(build) {
       [["Competitive", "Prioritize player strengths and positional consistency."], ["Balanced", "Balance positional strengths with player development."], ["Development", "Give players more opportunities in different positions."]].map(([name, desc]) =>
         '<button type="button" data-rotation-style="' + name + '" aria-pressed="false"><strong>' + name + '</strong><small>' + desc + '</small></button>'
       ).join("") + '</div></section>' +
-      check("start", "Preserve opening lineup", C.start) +
+      check("start", "Keep my starting lineup", C.start) +
       check(
         "favorPrimary",
         "Prioritize primary positions",
@@ -389,25 +389,64 @@ export function profileForm(build) {
     },
     true,
   );
-  const formBody = document.createElement("div");
-  formBody.className = "quickPlan";
-  const left = document.createElement("div"),
-    right = document.createElement("div");
-  formBody.append(left, right);
-  left.append(
-    form.querySelector(".minute-settings"),
-    form.querySelector(".prefs"),
-  );
-  for (const key of halves) left.append($("#" + key + "Group"));
-  left.append($("#keeperHelp"));
-  right.append(
-    form.querySelector(".playing-rules"),
-    $("#start").closest("label"),
-    $("#favorPrimary").closest("label"),
-    $("#development").closest("label"),
-  );
-  form.querySelector("#budget").before(formBody);
-
+  const section = (title, help) => {
+    const node = document.createElement("section");
+    node.className = "plan-section";
+    node.innerHTML = `<h3>${title}</h3><p>${help}</p>`;
+    form.querySelector(".rotation-style").before(node);
+    return node;
+  };
+  const cards = (field, options, onPick) => {
+    const select = form.querySelector(`[aria-label="${field}"]`);
+    select.closest("label").hidden = true;
+    const group = document.createElement("div");
+    group.className = "rotation-choices";
+    group.setAttribute("role", "group");
+    group.setAttribute("aria-label", field === "mode" ? "Playing time" : "Goalkeeper rotation");
+    for (const [value, title, desc] of options) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.dataset.pick = value;
+      button.innerHTML = `<strong>${title}</strong><small>${desc}</small>`;
+      button.onclick = () => { onPick(value); form.dataset.edited = "1"; budget(); };
+      group.append(button);
+    }
+    return group;
+  };
+  const playing = section("1. Playing time", "How do you want to distribute minutes?");
+  const modeCards = cards("mode", [["Equal","Equal","Everyone plays as equally as possible."],["Balanced","Balanced","Balance minutes and positions."],["Custom","Custom","Set minutes for each player."]], v => { form.querySelector('[aria-label="mode"]').value = v; });
+  playing.append(form.querySelector(".minute-settings"), modeCards, $("#budget"), rolesPanel);
+  $("#modeTitle").parentElement.hidden = true;
+  rolesPanel.querySelector("summary").textContent = "Review player positions";
+  const keeperSection = section("2. Goalkeepers", "How often do you want to change goalkeepers?");
+  let keeperMode = C.keeper === "Halves" && halves.some(k => C[k + "Relief"] >= 0) ? "Split" : C.keeper;
+  const keeperCards = cards("keeper", [["Full game","Full game","One keeper"],["Halves",count === 1 ? "Full period" : "Each half","One keeper per period"],["Split","Split halves","Change within a period"],["Flexible","Flexible","Rotate automatically"]], v => {
+    keeperMode = v;
+    form.querySelector('[aria-label="keeper"]').value = v === "Split" ? "Halves" : v;
+    if (v !== "Split") for (const k of halves) { const r = form.querySelector(`[aria-label="${k}Relief"]`); if (r) r.value = "-1"; }
+  });
+  keeperSection.append(form.querySelector('.prefs:has([aria-label="keeper"])'), keeperCards);
+  for (const key of halves) keeperSection.append($("#" + key + "Group"));
+  keeperSection.append($("#keeperHelp"));
+  $("#keeperHelp").textContent = "Goalkeeper minutes count toward total playing time.";
+  const rules = section("3. Substitution preferences", "Choose how players take turns on and off the field.");
+  const ruleBox = form.querySelector(".playing-rules");
+  ruleBox.querySelector("h3").remove();
+  ruleBox.lastElementChild.remove();
+  ruleBox.prepend($("#requireBothHalves").closest("label"));
+  ruleBox.insertBefore($("#start").closest("label"), $("#autoSubs").closest("label"));
+  const subDetails = document.createElement("details");
+  subDetails.innerHTML = '<summary id="subSummary">Substitutions per shift</summary>';
+  subDetails.append($("#autoSubs").closest("label"), $("#subsLabel").parentElement);
+  ruleBox.append(subDetails);
+  rules.append(ruleBox);
+  $("#favorPrimary").closest("label").remove();
+  $("#development").closest("label").remove();
+  form.querySelector(".rotation-style h3").textContent = "4. Rotation style";
+  form.querySelector(".minute-settings").hidden = true;
+  const stats = form.querySelector(":scope > strong");
+  stats.className = "plan-stats";
+  stats.innerHTML = [[P.length,"Available players"],[n,"On the field"],[S.length,"Total shifts"]].map(([v,l])=>`<span><b>${v}</b><small>${l}</small></span>`).join("");
   form.onkeydown = (e) => {
     if (e.key === "Enter" && e.target.type === "number") e.preventDefault();
   };
@@ -431,6 +470,7 @@ export function profileForm(build) {
   const budget = () => {
     for (const key of halves) {
       const halvesMode = val("keeper") === "Halves";
+      const split = keeperMode === "Split";
       $("#" + key + "Group").style.display =
         halvesMode || (key === "firstGK" && val("keeper") === "Full game")
           ? "grid"
@@ -440,12 +480,18 @@ export function profileForm(build) {
         $("#" + key + "Solo").style.display = halvesMode ? "block" : "none";
         continue;
       }
-      relief.style.display = halvesMode ? "grid" : "none";
+      relief.style.display = halvesMode && split ? "grid" : "none";
       $("#" + key + "AtLabel").style.display =
-        halvesMode && +val(key + "Relief") >= 0 ? "grid" : "none";
+        halvesMode && split && +val(key + "Relief") >= 0 ? "grid" : "none";
     }
+    for (const b of modeCards.children) b.setAttribute("aria-pressed", String(b.dataset.pick === val("mode")));
+    for (const b of keeperCards.children) b.setAttribute("aria-pressed", String(b.dataset.pick === keeperMode));
+    const custom = val("mode") === "Custom";
+    rolesPanel.querySelector("summary").textContent = custom ? "Individual minute targets and positions" : "Review player positions";
+    if (custom) rolesPanel.open = true;
+    rolesPanel.classList.toggle("show-targets", custom);
     const r = {
-      allowConsecutiveRests: $("#allowConsecutiveRests").checked,
+      allowConsecutiveRests: !$("#allowConsecutiveRests").checked,
       requireBothHalves: $("#requireBothHalves").checked,
       autoSubs: $("#autoSubs").checked,
       rest: Number(val("rest")),
@@ -456,6 +502,7 @@ export function profileForm(build) {
       goal = substitutionGoal(r, n, P.length);
     $("#restLabel").style.display = r.allowConsecutiveRests ? "grid" : "none";
     $("#subsLabel").style.display = r.autoSubs ? "none" : "grid";
+    $("#subSummary").textContent = "Substitutions per shift · " + (r.autoSubs ? "Automatic · " : "") + goal + " players";
     $("#rotationSummary").textContent =
       "Mandatory: at most " +
       limit +
@@ -605,7 +652,7 @@ export function profileForm(build) {
     settings.secondGK =
       settings.keeper === "Halves" && count === 2 ? +val("secondGK") : -1;
     for (const key of halves) {
-      if (settings.keeper !== "Halves" || !$("#" + key + "ReliefLabel"))
+      if (keeperMode !== "Split" || settings.keeper !== "Halves" || !$("#" + key + "ReliefLabel"))
         continue;
       const relief = +val(key + "Relief");
       if (relief < 0) continue;
@@ -635,10 +682,10 @@ export function profileForm(build) {
       "requireBothHalves",
       "autoSubs",
     ])
-      settings[k] = $("#" + k).checked;
+      settings[k] = k === "allowConsecutiveRests" ? !$("#" + k).checked : $("#" + k).checked;
 
-    settings.favorPrimary = $("#favorPrimary").checked;
-    settings.development = $("#development").checked;
+    settings.favorPrimary = true;
+    settings.development = true;
     const changed = P.filter((p) => {
       const q = profiles[p.key];
       return (
