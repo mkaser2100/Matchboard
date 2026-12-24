@@ -244,19 +244,11 @@ export function matrix(proposed = null, m = model(), container = null) {
         )
         .join("") +
       "</tbody></table></div>" +
-      renderReview(m, report, esc, clock) +
-      (proposed
-        ? "<p>Draft only. Use this plan to replace your shifts, then Save to sync.</p>"
-        : ""),
+      renderReview(m, report, esc, clock),
   );
   if (container) {
     const actions = container.firstElementChild;
     actions.classList.add("draftActions");
-    if (proposed)
-      actions.insertAdjacentHTML(
-        "beforeend",
-        "<small>Use this plan, then Save to sync.</small>",
-      );
     const detail = query("#planReview");
     detail.before(query(".key"));
   }

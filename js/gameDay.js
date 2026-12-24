@@ -116,7 +116,7 @@ export function gameDay() {
  <div class=row><strong id=matchClock></strong>${l && !l.done ? "<button id=pause>Pause</button>" : ""}</div>
  ${
    l?.done
-     ? "<p>Actual minutes recorded. Save to sync.</p><button data-action=playingTime>Playing time history</button>"
+     ? "<p>Actual minutes recorded.</p><button data-action=playingTime>Playing time history</button>"
      : g.unplanned
        ? "<p>Build a sub plan or copy the opening lineup to every shift before kickoff.</p><button class=primary data-action=subTab>Build sub plan</button> <button data-action=carry>Copy starters</button>"
        : `<div id=reminder role=status></div>${next ? "<h3>Next shift · " + clock(next.start) + "</h3>" : ""}${upcoming(g)}
@@ -127,7 +127,7 @@ export function gameDay() {
  ${next ? '<button class="primary wide" id=confirmShift>Confirm next shift</button>' : ""}
  <div class=row><button id=adjust>Adjust lineup</button><button data-action=rotate>Replan</button><button id=finish>End game</button></div>`
  }
- <small>Confirm changes as they happen. Save to sync the clock and minutes.</small>`
+ <small>Confirm changes as they happen.</small>`
  }
  </section>`;
   const on = (id, fn) => {
