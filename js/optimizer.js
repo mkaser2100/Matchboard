@@ -36,6 +36,7 @@ export function minuteOffset(m, i) {
     (a, s) => a + (s.ids.includes(i) ? s.end - s.start : 0), 0);
   return (m.liveCredit[i] ?? prefix) - prefix;
 }
+const atHalftime = (c, s, total) => c.halves !== 1 && Math.abs(s.start - total / 2) < 1e-7;
 export function keeperChangeAllowed(c, s, total) {
   if (c.keeper !== "Halves") return c.keeper === "Flexible";
   const key = c.halves === 1 || s.start < total / 2 ? "firstGK" : "secondGK";
@@ -136,6 +137,15 @@ export function hardIssues(m, rows) {
           .filter((i) => P[i])
           .map((i) => [i, t]),
       );
+    }
+    if (t && !atHalftime(c, s, total)) {
+      const outgoing = prev[S[t - 1].roles.indexOf(1)];
+      if (outgoing !== keeper) {
+        if (P[outgoing] && row.includes(outgoing))
+          add("keeper-kit-off-" + t, P[outgoing].name + " must rest in shift " + (t + 1) + " after leaving goal to remove goalkeeper kit.", [[outgoing, t]]);
+        if (P[keeper] && prev.includes(keeper))
+          add("keeper-kit-on-" + t, P[keeper].name + " must rest in shift " + t + " before entering goal to put on goalkeeper kit.", [[keeper, t - 1]]);
+      }
     }
     P.forEach((p, i) => {
       const r = roleAt(s, row, i);
@@ -415,6 +425,8 @@ export function solve(model, highs, diagnostic = false) {
     ),
   );
   const play = (t, i) => X[t][i].filter(Boolean).map((v) => term(v));
+  const outfield = (t, i) => X[t][i].filter((v,j) => v && S[t].roles[j] !== 1).map(v => term(v));
+  const keeperTerms = (t,i) => X[t][i].filter((v,j) => v && S[t].roles[j] === 1).map(v => term(v));
   for (const [t, s] of S.entries()) {
     const goalie = s.roles.indexOf(1);
     if (goalie < 0)
@@ -470,6 +482,12 @@ export function solve(model, highs, diagnostic = false) {
       }
       if (!t) continue;
       const prev = S[t - 1];
+      // A mid-half keeper transition requires a bench shift on the adjacent side.
+      // Continuing in goal is allowed; only GK-to-outfield transitions are prohibited.
+      if (!atHalftime(C, s, total)) {
+        rule([...keeperTerms(t-1,i), ...outfield(t,i)], "<=", 1);
+        rule([...outfield(t-1,i), ...keeperTerms(t,i)], "<=", 1);
+      }
       const y = "in" + t + "_" + i;
       rule(
         [...a, ...play(t - 1, i).map(([v]) => term(v, -1)), term(y, -1)],
@@ -560,7 +578,7 @@ export function solve(model, highs, diagnostic = false) {
       ]) {
         if (t < limit || p.absent?.slice(t - limit, t + 1).some(Boolean))
           continue;
-        const window = times.slice(t - limit, t + 1).flatMap((h) => play(h, i));
+        const window = times.slice(t - limit, t + 1).flatMap((h) => bench ? play(h, i) : outfield(h, i));
         if (bench) rule(window, ">=", 1);
         else rule(window, "<=", limit, 10);
       }
@@ -700,7 +718,7 @@ export function solve(model, highs, diagnostic = false) {
       }
     }
     fail(
-      "No legal plan. Check keeper coverage, locked shifts and each player’s approved positions. Try approving an additional role, increasing the secondary-shift limit, or adjusting the rotation rules.",
+      "No legal plan. Mid-half goalkeeper changes require a bench shift before entering and after leaving goal. Check keeper coverage, locked shifts and each player’s approved positions. Try approving an additional role, increasing the secondary-shift limit, or adjusting the rotation rules.",
     );
   }
   const rows = extract(result);

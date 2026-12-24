@@ -46,6 +46,8 @@ function suggestion(issue) {
     return "Move the player onto the field during this rest streak, or review the rest limit.";
   if (key.startsWith("half-"))
     return "Schedule the player in an available shift in this half.";
+  if (key.startsWith("keeper-kit-"))
+    return "Schedule a bench shift for the goalkeeper to change kit, or change keepers at halftime.";
   if (key.startsWith("keeper-"))
     return "Review keeper eligibility and the configured keeper handoff.";
   if (key.startsWith("lock-"))
@@ -273,7 +275,7 @@ export function renderReview(m, report, esc, clock) {
           );
         })
         .join("")
-    : '<p class="pr-ok">✓ All mandatory checks passed: lineup size, availability, approved roles, keeper assignments, locks, rest limit' +
+    : '<p class="pr-ok">✓ All mandatory checks passed: lineup size, availability, approved roles, keeper assignments and kit-change rests, locks, rest limit' +
       (rotationPreferences(m.settings).requireBothHalves
         ? ", participation in each available half"
         : "") +
