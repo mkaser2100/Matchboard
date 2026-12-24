@@ -8,7 +8,7 @@ export function shiftChanges(game,index,number) {
  return {off:b.filter(p=>!a.some(q=>q.id===p.id)),on:a.filter(p=>!b.some(q=>q.id===p.id)),moves:a.flatMap(p=>{const old=b.find(q=>q.id===p.id);return old&&old.number!==p.number?[{...p,from:old.number}]:[];})};
 }
 const clock = m => {const s=Math.round(m*60);return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;};
-let lastGame, lastShift, expanded=new Map();
+let lastGame, expanded=new Map();
 function addNewGameOption(){
  const menu=[...main.querySelectorAll('.heading .menu')].find(m=>m.querySelector('summary')?.textContent.trim()==='Game options');
  if(!menu || menu.querySelector('[data-action="newGame"]')) return;
@@ -34,8 +34,7 @@ function enhance(){
  }
  const old=sections.find(s=>s.querySelector('h3')?.textContent==='Sub plan');
  if(!old)return;
- if(lastGame!==g){expanded=new Map();lastGame=g;lastShift=undefined;}
- if(lastShift!==state.shiftIndex){expanded.set(state.shiftIndex,true);lastShift=state.shiftIndex;}
+ if(lastGame!==g){expanded=new Map();lastGame=g;}
  const panel=el('section',null,'mb-sub-timeline');
  const header=el('div',null,'mb-sub-header');header.append(el('h3','Substitution plan'),el('small',`${g.n}v${g.n} · ${g.total} min`));panel.append(header);
  const role=(n,s)=>`#${n} · ${roleFor(n,s)}`;
@@ -44,7 +43,7 @@ function enhance(){
   const h=Number(g.halves!==1 && s.start>=g.total/2);if(h!==half){panel.append(el('h4',g.halves===1?'Full game':h?'Second half':'First half','mb-half'));half=h;}
   const c=shiftChanges(g,i,positionNumber), d=el('details',null,'mb-shift');
   const active=i===state.shiftIndex; if(active)d.classList.add('mb-current');
-  d.open=expanded.get(i)??(i===1||active);
+  d.open=expanded.get(i)??false;
   const summary=el('summary');summary.append(el('strong',clock(s.start)),el('span',`Shift ${i+1}${active?' · Selected':''}`),el('small',i===0?'Starting lineup':`${c.on.length} on · ${c.off.length} off${c.moves.length?` · ${c.moves.length} moves`:''}`));d.append(summary);
   const grid=el('div',null,'mb-sub-grid');
   const group=(title,cls,items,describe)=>{const col=el('div',null,`mb-sub-group ${cls}`);col.append(el('h5',title));if(!items.length)col.append(el('small','None'));for(const p of items){const row=el('div',null,'mb-sub-person');row.append(el('strong',g.names[p.id]));const desc=describe(p);if(desc)row.append(el('small',desc));col.append(row);}grid.append(col);};
