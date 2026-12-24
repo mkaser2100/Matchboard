@@ -23,11 +23,27 @@ export const defaults = {
   cap: 2,
   primary: 70,
   ...rotationPreferences(),
-  run: 4,
+  run: 3,
   start: true,
   continuity: true,
   backups: true,
 };
+// Rotation style is independent of the playing-time strategy.
+export const rotationStyles = {
+  Competitive: { cap: 1, primary: 90, run: 4, continuity: true, backups: true },
+  Balanced: { cap: 2, primary: 70, run: 3, continuity: true, backups: true },
+  Development: { cap: 4, primary: 50, run: 2, continuity: false, backups: true },
+};
+export function styleValues(name, shifts) {
+  const p = rotationStyles[name];
+  return { ...p, cap: Math.min(p.cap, shifts), run: Math.min(p.run, shifts) };
+}
+export function rotationStyle(settings, shifts) {
+  return Object.keys(rotationStyles).find(name => {
+    const p = styleValues(name, shifts);
+    return Object.keys(p).every(k => p[k] === settings[k]);
+  }) || "Custom";
+}
 // Before kickoff plan the full game. In a live match never regenerate a
 // confirmed or already-started shift, even if a substitution was missed.
 export function automaticStart(g, now = Date.now()) {
@@ -94,6 +110,7 @@ export function model(from) {
     liveCredit: liveCredit(g, from),
     settings: {
       ...defaults,
+      ...styleValues("Balanced", shifts.length),
       ...g.settings,
       ...rotationPreferences(g.settings),
       halves: g.halves === 1 ? 1 : 2,
@@ -284,6 +301,7 @@ export function profileForm(build) {
       choice("keeper", C.keeper, ["Halves", "Full game", "Flexible"]) +
       "</label></div>" +
       halves.map(halfControls).join("") +
+      '<small id="keeperHelp">Goalkeeper minutes count toward playing time. To split a half, choose two different eligible keepers and a switch time. Leave the second goalie blank for a full half.</small>' +
       '<div class="playing-rules"><h3>Playing time rules</h3>' +
       check(
         "allowConsecutiveRests",
@@ -305,25 +323,17 @@ export function profileForm(build) {
       number("subs", Math.min(n, C.subs), n) +
       "</label></div>" +
       '<small id="rotationSummary"></small><p id="rotationWarning" role="status"></p><small>These rules apply to goalkeepers too. Minute targets may be exceeded to meet them. Your choices are remembered for new games of this format.</small></div>' +
-      "<details><summary>Other rotation rules</summary><div class=prefs>" +
-      [
-        ["cap", "Secondary shifts (hard limit)", S.length],
-        ["primary", "Primary outfield % goal", 100],
-        ["run", "Playing streak goal", S.length],
-      ]
-        .map(
-          ([k, l, m]) =>
-            "<label>" + l + number(k, C[k], Math.max(m, C[k])) + "</label>",
-        )
-        .join("") +
-      "</div>" +
-      check(
-        "continuity",
-        "Keep defensive and midfield continuity",
-        C.continuity,
-      ) +
-      check("backups", "Prefer assigned backups", C.backups) +
-      "</details>" +
+      '<section class="rotation-style"><h3>Rotation style</h3><p>Choose how players rotate between positions. Playing time is controlled separately.</p><div class="rotation-choices" role="group" aria-label="Rotation style">' +
+      [["Competitive", "Prioritize player strengths and positional consistency."], ["Balanced", "Balance positional strengths with player development."], ["Development", "Give players more opportunities in different positions."]].map(([name, desc]) =>
+        '<button type="button" data-rotation-style="' + name + '" aria-pressed="false"><strong>' + name + '</strong><small>' + desc + '</small></button>'
+      ).join("") + '</div><small id="rotationStyleStatus" role="status"></small>' +
+      '<details id="rotationCustom"><summary>Customize rotation preferences</summary><div class="rotation-custom">' +
+      '<label>Time in primary positions <output id="primaryValue"></output><small>Target percentage of outfield minutes in a primary position.</small><input type="range" aria-label="primary" min="0" max="100" step="1" value="' + C.primary + '"></label><div class="rotation-scale"><small>More flexibility</small><small>Less flexibility</small></div>' +
+      '<label>Secondary position limit<small>Maximum shifts in secondary or development positions.</small>' + number("cap", C.cap, Math.max(S.length, C.cap)) + '</label>' +
+      '<label>Consecutive shifts before a break<small>Target maximum consecutive shifts on the field. The planner may exceed this when needed.</small>' + number("run", C.run, Math.max(S.length, C.run), 1, 0) + '</label>' +
+      check("continuity", "Keep defensive and midfield units together", C.continuity) + '<small>Avoid changing too many defenders or midfielders at once.</small>' +
+      check("backups", "Prioritize assigned backups", C.backups) + '<small>Favor players assigned as backups for a lineup position.</small>' +
+      '<button type="button" id="rotationReset">Reset to Balanced</button></div></details></section>' +
       check("start", "Preserve opening lineup", C.start) +
       check(
         "favorPrimary",
@@ -335,7 +345,7 @@ export function profileForm(build) {
         "Include development opportunities",
         C.development !== false,
       ) +
-      '<small>GK minutes count toward totals. In Halves, leave the second goalie blank for a full half. To split, choose two different GK-eligible players and a switch time. The opening keeper must match a preserved lineup. Generating previews changes before you apply them.</small><div id=problem role=alert></div><div class="planner-actions"><div><button class=primary value=build>Preview plan</button><small>Generate a recommended substitution plan.</small></div><div><button type=button id=viewGrid>View shifts & locks</button><small>Review and edit the latest preview, or current lineup if no preview exists.</small></div></div><small>Use Save on the main screen to save changes to your account.</small></form>',
+      '<small>The opening keeper must match a preserved lineup. Generate a preview before applying changes.</small><div id=problem role=alert></div><div class="planner-actions"><div><button class=primary value=build>Preview plan</button><small>Generate a recommended substitution plan.</small></div><div><button type=button id=viewGrid>View shifts & locks</button><small>Review and edit the latest preview, or current lineup if no preview exists.</small></div></div><small>Use Save on the main screen to save changes to your account.</small></form>',
   );
   const form = $("#profiles");
   const game = state.game;
@@ -369,8 +379,7 @@ export function profileForm(build) {
         (e) => e.matches("p") && e.textContent.startsWith("Review suggested"),
       ),
     );
-  form.querySelectorAll("details")[1].querySelector("summary").textContent =
-    "Advanced rotation rules";
+
   const actions = form.querySelector(".planner-actions");
   actions.innerHTML =
     "<button type=button id=viewGrid>Edit shifts</button><button value=build class=primary>Generate plan →</button><button type=submit value=save hidden style=\"display:none\">Keep settings and close</button>";
@@ -385,6 +394,8 @@ export function profileForm(build) {
     "invalid",
     (e) => {
       if (rolesPanel.contains(e.target)) rolesPanel.open = true;
+      if ($("#rotationCustom").contains(e.target)) $("#rotationCustom").open = true;
+      if ($("#rotationCustom").contains(e.target)) $("#rotationCustom").open = true;
     },
     true,
   );
@@ -398,6 +409,7 @@ export function profileForm(build) {
     form.querySelector(".prefs"),
   );
   for (const key of halves) left.append($("#" + key + "Group"));
+  left.append($("#keeperHelp"));
   right.append(
     form.querySelector(".playing-rules"),
     $("#start").closest("label"),
@@ -411,6 +423,29 @@ export function profileForm(build) {
   };
 
   const val = (k) => form.querySelector('[aria-label="' + k + '"]').value;
+  const rotationFields = ["cap", "primary", "run", "continuity", "backups"];
+  const readStyle = () => ({ cap: +val("cap"), primary: +val("primary"), run: +val("run"), continuity: $("#continuity").checked, backups: $("#backups").checked });
+  const updateStyle = () => {
+    const values = readStyle();
+    const style = rotationStyle(values, S.length);
+    $("#rotationCustom").querySelector("summary").textContent = style === "Custom" ? "Customize rotation preferences · Custom" : "Customize rotation preferences";
+    $("#primaryValue").textContent = values.primary + "%";
+    $("#rotationStyleStatus").textContent = style === "Custom" ? "Custom rotation style" : style + " selected";
+    form.querySelectorAll("[data-rotation-style]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.rotationStyle === style)));
+  };
+  const applyStyle = name => {
+    const p = styleValues(name, S.length);
+    for (const k of ["cap", "primary", "run"]) form.querySelector('[aria-label="' + k + '"]').value = p[k];
+    for (const k of ["continuity", "backups"]) $("#" + k).checked = p[k];
+    form.dataset.edited = "1";
+    updateStyle();
+  };
+  form.querySelectorAll("[data-rotation-style]").forEach(b => b.onclick = () => applyStyle(b.dataset.rotationStyle));
+  $("#rotationReset").onclick = () => applyStyle("Balanced");
+  form.addEventListener("input", e => {
+    if (rotationFields.includes(e.target.id || e.target.getAttribute("aria-label"))) updateStyle();
+  });
+  updateStyle();
   const rows = [...form.querySelectorAll("tbody tr")];
   const budget = () => {
     for (const key of halves) {
@@ -714,7 +749,7 @@ export function profileForm(build) {
       });
       state.team.rotationPreferences = {
         ...state.team.rotationPreferences,
-        [n]: rotationPreferences(settings),
+        [n]: { ...rotationPreferences(settings), ...readStyle() },
       };
       delete form.dataset.edited;
       change();
