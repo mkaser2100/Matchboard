@@ -314,7 +314,7 @@ export function profileForm(build) {
         "Include development opportunities",
         C.development !== false,
       ) +
-      '<small>GK minutes count toward totals. In Halves, leave the second goalie blank for a full half. To split, choose two different GK-eligible players and a switch time. The opening keeper must match a preserved lineup. Generating previews changes before you apply them.</small><div id=problem role=alert></div><div class="planner-actions"><div><button class=primary value=build>Preview plan</button><small>Generate a recommended substitution plan.</small></div><div><button value=save>Apply settings</button><small>Keep your settings without changing the lineup.</small></div><div><button type=button id=viewGrid>View shifts & locks</button><small>Review and edit the latest preview, or current lineup if no preview exists.</small></div></div><small>Use Save on the main screen to save changes to your account.</small></form>',
+      '<small>GK minutes count toward totals. In Halves, leave the second goalie blank for a full half. To split, choose two different GK-eligible players and a switch time. The opening keeper must match a preserved lineup. Generating previews changes before you apply them.</small><div id=problem role=alert></div><div class="planner-actions"><div><button class=primary value=build>Preview plan</button><small>Generate a recommended substitution plan.</small></div><div><button type=button id=viewGrid>View shifts & locks</button><small>Review and edit the latest preview, or current lineup if no preview exists.</small></div></div><small>Use Save on the main screen to save changes to your account.</small></form>',
   );
   const form = $("#profiles");
   const live = state.game.live;
@@ -352,7 +352,7 @@ export function profileForm(build) {
     "Advanced rotation rules";
   const actions = form.querySelector(".planner-actions");
   actions.innerHTML =
-    "<button type=button id=viewGrid>Edit shifts</button><button value=save>Keep settings & close</button><button value=build class=primary>Generate plan →</button>";
+    "<button type=button id=viewGrid>Edit shifts</button><button value=build class=primary>Generate plan →</button><button type=submit value=save hidden style=\"display:none\">Keep settings and close</button>";
 
   form.prepend(
     Object.assign(document.createElement("strong"), {
@@ -524,9 +524,9 @@ export function profileForm(build) {
   cancel.textContent = "Cancel";
   cancel.onclick = () => modal.close();
   actions.prepend(cancel);
-  form.querySelector("[value=save]").textContent = "Apply settings";
+  // The close (×) action uses the hidden save submitter to retain valid settings.
   form.lastElementChild.textContent =
-    "Closing keeps valid settings in this game. Cancel discards edits. Save syncs changes to your account.";
+    "Close (×) to keep valid settings without generating a plan. Cancel discards edits. Save syncs changes to your account.";
   modal
     .querySelector("[data-action=close]")
     .setAttribute("aria-label", "Keep settings and close");
