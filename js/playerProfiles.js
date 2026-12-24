@@ -14,7 +14,6 @@ import {
   kind,
   rotationPreferences,
   restLimit,
-  substitutionGoal,
   halfShifts,
 } from "./optimizer.js";
 export const defaults = {
@@ -318,11 +317,7 @@ export function profileForm(build) {
       '<div class="prefs"><label id="restLabel">Maximum consecutive rests' +
       number("rest", C.rest, Math.max(2, S.length, C.rest), 1, 2) +
       "</label></div>" +
-      check("autoSubs", "Automatic substitutions per shift", C.autoSubs) +
-      '<div class="prefs"><label id="subsLabel">Subs per change goal' +
-      number("subs", Math.min(n, C.subs), n) +
-      "</label></div>" +
-      '<small id="rotationSummary"></small><p id="rotationWarning" role="status"></p><small>These rules apply to goalkeepers too. Minute targets may be exceeded to meet them. Your choices are remembered for new games of this format.</small></div>' +
+      '<p id="rotationWarning" role="status"></p></div>' +
       '<section class="rotation-style"><h3>Rotation style</h3><p>Choose how players rotate between positions. Playing time is controlled separately.</p><div class="rotation-choices" role="group" aria-label="Rotation style">' +
       [["Competitive", "Prioritize player strengths and positional consistency."], ["Balanced", "Balance positional strengths with player development."], ["Development", "Give players more opportunities in different positions."]].map(([name, desc]) =>
         '<button type="button" data-rotation-style="' + name + '" aria-pressed="false"><strong>' + name + '</strong><small>' + desc + '</small></button>'
@@ -432,13 +427,8 @@ export function profileForm(build) {
   const rules = section("3. Substitution preferences", "Choose how players take turns on and off the field.");
   const ruleBox = form.querySelector(".playing-rules");
   ruleBox.querySelector("h3").remove();
-  ruleBox.lastElementChild.remove();
   ruleBox.prepend($("#requireBothHalves").closest("label"));
-  ruleBox.insertBefore($("#start").closest("label"), $("#autoSubs").closest("label"));
-  const subDetails = document.createElement("details");
-  subDetails.innerHTML = '<summary id="subSummary">Substitutions per shift</summary>';
-  subDetails.append($("#autoSubs").closest("label"), $("#subsLabel").parentElement);
-  ruleBox.append(subDetails);
+  ruleBox.insertBefore($("#start").closest("label"), $("#restLabel").parentElement);
   rules.append(ruleBox);
   $("#favorPrimary").closest("label").remove();
   $("#development").closest("label").remove();
@@ -493,43 +483,12 @@ export function profileForm(build) {
     const r = {
       allowConsecutiveRests: !$("#allowConsecutiveRests").checked,
       requireBothHalves: $("#requireBothHalves").checked,
-      autoSubs: $("#autoSubs").checked,
+      autoSubs: true,
       rest: Number(val("rest")),
-      subs: Number(val("subs")),
     };
-    const bench = Math.max(0, P.length - n),
-      limit = restLimit(r),
-      goal = substitutionGoal(r, n, P.length);
+    const limit = restLimit(r);
     $("#restLabel").style.display = r.allowConsecutiveRests ? "grid" : "none";
-    $("#subsLabel").style.display = r.autoSubs ? "none" : "grid";
-    $("#subSummary").textContent = "Substitutions per shift · " + (r.autoSubs ? "Automatic · " : "") + goal + " players";
-    $("#rotationSummary").textContent =
-      "Mandatory: at most " +
-      limit +
-      " consecutive bench shift" +
-      (limit === 1 ? "" : "s") +
-      (r.requireBothHalves
-        ? count === 1
-          ? " · everyone plays"
-          : " · everyone plays in both halves"
-        : "") +
-      ". Substitution goal: " +
-      goal +
-      " per change (" +
-      bench +
-      " on the bench).";
     const warnings = [];
-    if (
-      !r.autoSubs &&
-      !r.allowConsecutiveRests &&
-      r.subs < bench &&
-      S.length > 1
-    )
-      warnings.push(
-        "The substitution goal is raised to " +
-          goal +
-          " while consecutive rests are prohibited.",
-      );
     if (
       !P.some((p) => p.absent.some(Boolean)) &&
       S.length > limit &&
@@ -674,13 +633,13 @@ export function profileForm(build) {
           "Check GK eligible for " + P[id].name + " or choose another keeper.",
         );
     Object.assign(settings, readStyle());
-    for (const k of ["rest", "subs"])
-      settings[k] = +val(k);
+    settings.rest = +val("rest");
+    settings.autoSubs = true;
+    settings.subs = Math.min(n, Math.max(0, P.length - n));
     for (const k of [
       "start",
       "allowConsecutiveRests",
       "requireBothHalves",
-      "autoSubs",
     ])
       settings[k] = k === "allowConsecutiveRests" ? !$("#" + k).checked : $("#" + k).checked;
 
