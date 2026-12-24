@@ -275,8 +275,6 @@ export function renderReview(m, report, esc, clock) {
     .filter((p) => Math.abs(Math.abs(p.delta) - largest) < EPS)
     .map((p) => p.name);
   const budgetIssue = custom && gap(savedBudget - available);
-  const minuteAttention =
-    misses.length || inactive || budgetIssue || coverage.length;
   const allGood =
     !hard.length &&
     !misses.length &&
@@ -295,12 +293,10 @@ export function renderReview(m, report, esc, clock) {
     "</strong>" +
     (sub ? "<small>" + esc(sub) + "</small>" : "") +
     "</div>";
-  const section = (id, title, status, tone, open, body) =>
+  const section = (id, title, status, tone, body) =>
     '<details class="pr-section" id="' +
     id +
-    '" ' +
-    (open ? "open" : "") +
-    "><summary><span>" +
+    '"><summary><span>' +
     esc(title) +
     "</span>" +
     tag(status, tone) +
@@ -531,7 +527,6 @@ export function renderReview(m, report, esc, clock) {
       "Mandatory rules",
       hard.length ? plural(hard.length, "conflict") : "Passed",
       hard.length ? "bad" : "good",
-      hard.length > 0,
       rules,
     ) +
     section(
@@ -545,7 +540,6 @@ export function renderReview(m, report, esc, clock) {
             ? "Budget mismatch"
             : "Met",
       misses.length || inactive || budgetIssue ? "warn" : "good",
-      !!minuteAttention,
       minuteBody,
     ) +
     section(
@@ -557,7 +551,6 @@ export function renderReview(m, report, esc, clock) {
           ? "Goals met · " + secondary.length + " no secondary"
           : "Met",
       positions.length ? "warn" : "good",
-      positions.length > 0,
       positionBody,
     ) +
     section(
@@ -565,7 +558,6 @@ export function renderReview(m, report, esc, clock) {
       "Rotation preferences",
       rotation.length ? plural(rotation.length, "exception") : "Met",
       rotation.length ? "warn" : "good",
-      rotation.length > 0,
       rotationBody,
     ) +
     "</section>"
