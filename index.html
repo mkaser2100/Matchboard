@@ -28,7 +28,7 @@
     "./js/playerProfiles.js": "./js/playerProfiles.js?v=playing-time-labels1",
     "./js/shared.js": "./js/shared.js?v=autosave1",
     "./js/solveWorker.js": "./js/solveWorker.js?v=keeper-kit1",
-    "./js/subPlan.js": "./js/subPlan.js?v=keeper-kit1",
+    "./js/subPlan.js": "./js/subPlan.js?v=compact-toolbar1",
     "./js/substitutions.js": "./js/substitutions.js?v=coach23a",
     "./js/supabase.js": "./js/supabase.js?v=autosave1",
     "./js/teams.js": "./js/teams.js?v=autosave1",
@@ -54,6 +54,13 @@ body.light .mb-undo-toast{--toast-accent:#006952}
 @keyframes mb-toast-countdown{to{transform:scaleX(0)}}
 @media(max-width:600px){.mb-undo-toast{right:auto;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px))}}
 @media(prefers-reduced-motion:reduce){.mb-toast-progress{animation:none}}
+
+.inline-plan > .health{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:0 0 8px;margin:0}
+.inline-plan .health > strong,.inline-plan .health > button{flex:none;white-space:nowrap}
+.inline-plan .health > span{font-size:13px}
+.inline-plan .health > .compact-plan-actions{float:none;margin:0 0 0 auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.inline-plan .health button{min-height:44px;padding:7px 10px;white-space:nowrap}
+@media(max-width:700px){.inline-plan .health > .compact-plan-actions{margin-left:0;width:100%}.inline-plan .health > span{flex-basis:100%}}
 </style></head>
 <body>
 <header class="workspace-header">
