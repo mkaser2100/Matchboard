@@ -276,7 +276,7 @@ export function draw() {
   if (planGame) {
     main.insertAdjacentHTML(
       "beforeend",
-      `<div class="row planbar"><button data-action=rotate>Build sub plan</button>${hasDraft() ? "" : "<button data-action=fieldShift>View shifts on field</button>"}</div>`,
+      `<div class="row planbar"><button data-action=rotate>${g.unplanned ? "Build sub plan" : "Build new sub plan"}</button>${hasDraft() ? "" : "<button data-action=fieldShift>View shifts on field</button>"}</div>`,
     );
     if (!modal.open) modal.replaceChildren();
     const grid = document.createElement("section");
