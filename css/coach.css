@@ -576,27 +576,57 @@ body.light .ng-form .ng-edit { color: #08765e; }
     grid-column: 2;
     grid-row: 1;
     margin: 0;
-    display: flex;
-    flex-wrap: wrap;
-    align-content: flex-start;
-    align-items: center;
-    gap: 6px;
   }
-  main .layout:has(> aside > section .stat) > aside > section:first-child > h3 {
-    flex: 1;
-  }
-  main .layout:has(> aside > section .stat) > aside > section:first-child > button[data-bench] {
-    flex: 1 1 42%;
-    min-width: 0;
-  }
-  main .layout:has(> aside > section .stat) > aside > section:first-child > :not(h3):not(button) {
-    flex: 1 0 100%;
-    min-width: 0;
-  }
-  main .layout:has(> aside > section .stat) > aside > section:first-child > .nextStep {
-    margin-top: auto;
-  }
+
 }
 @media screen and (orientation: portrait) {
   main .layout { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Bench: reserve the first row for the heading and availability action. */
+@media screen {
+  main .layout > aside > section:has(> button.editRoster[data-action="editAvailability"]) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    align-items: center;
+    align-content: start;
+    min-width: 0;
+    align-self: start;
+  }
+  main .layout > aside > section:has(> button.editRoster[data-action="editAvailability"]) > * {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+  main .layout > aside > section:has(> button.editRoster[data-action="editAvailability"]) > h3 {
+    grid-column: 1;
+    grid-row: 1;
+    margin: 0;
+    white-space: nowrap;
+  }
+  main .layout > aside > section:has(> button.editRoster[data-action="editAvailability"]) > button.editRoster {
+    grid-column: 2;
+    grid-row: 1;
+    float: none;
+    justify-self: end;
+    margin: 0;
+    min-height: 44px;
+    text-align: right;
+    white-space: normal;
+    overflow-wrap: normal;
+  }
+  main .layout > aside > section:has(> button.editRoster[data-action="editAvailability"]) > button[data-bench] {
+    grid-column: auto;
+    align-self: stretch;
+    width: 100%;
+    margin: 0;
+    min-height: 44px;
+  }
+  /* An unpaired last player fills the row, without displacing the header. */
+  main .layout > aside > section:has(> button.editRoster[data-action="editAvailability"]) > button[data-bench]:nth-child(odd of button[data-bench]):not(:has(~ button[data-bench])) {
+    grid-column: 1 / -1;
+  }
+  main .layout > aside > section:has(> button.editRoster[data-action="editAvailability"]) > .nextStep {
+    margin-top: 0;
+  }
 }
