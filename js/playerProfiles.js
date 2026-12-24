@@ -15,6 +15,7 @@ import {
   rotationPreferences,
   restLimit,
   halfShifts,
+  suggestedMinutes,
 } from "./optimizer.js";
 export const defaults = {
   mode: "Balanced",
@@ -99,6 +100,7 @@ export function model(from) {
       gk: suggested === 1,
       target: 0,
       ...saved,
+      timePreference: saved?.timePreference ?? state.team.timePreferences?.[name] ?? "standard",
       absent: g.shifts.map((s) => !present(g, i, s)),
       dev: g.trials?.[key] || 0,
     };
@@ -293,7 +295,7 @@ export function profileForm(build) {
           '<td><input aria-label="Keeper" type=checkbox ' +
           (p.gk ? "checked" : "") +
           "></td><td>" +
-          number("Target", Math.min(p.target, total), total, 0.5) +
+          number("Target", Math.min(p.target, total), total, "any") +
           "</td></tr>",
       ).join("") +
       '</tbody></table></div><div class="prefs"><label>Keeper rotation' +
@@ -409,7 +411,7 @@ export function profileForm(build) {
     return group;
   };
   const playing = section("1. Playing time", "How do you want to distribute minutes?");
-  const modeCards = cards("mode", [["Equal","Equal","Everyone plays as equally as possible."],["Balanced","Balanced","Balance minutes and positions."],["Custom","Custom","Set minutes for each player."]], v => { form.querySelector('[aria-label="mode"]').value = v; });
+  const modeCards = cards("mode", [["Equal","Equal","Everyone plays as equally as possible."],["Balanced","Balanced","Balance minutes and positions."],["Custom","Custom","Set minutes for each player."]], v => { form.querySelector('[aria-label="mode"]').value = v; if(v === "Custom") initializeTargets(); });
   playing.append(form.querySelector(".minute-settings"), modeCards, $("#budget"), rolesPanel);
   $("#modeTitle").parentElement.hidden = true;
   rolesPanel.querySelector("summary").textContent = "Review player positions";
@@ -457,6 +459,33 @@ export function profileForm(build) {
   });
   updateStyle();
   const rows = [...form.querySelectorAll("tbody tr")];
+  const allocation = document.createElement("section");
+  allocation.className = "minute-allocation";
+  allocation.innerHTML = '<div class="row"><h3 style="margin-right:auto">Individual playing time</h3><button type="button" id="resetEqual">Reset to equal</button></div><p>Adjust by one shift or enter minutes directly.</p><div class="allocation-list"></div>';
+  rolesPanel.before(allocation);
+  const targetInputs = rows.map(row=>row.querySelector('[aria-label="Target"]'));
+  const durations = [...new Set(S.map(s=>s.end-s.start))];
+  const step = durations.length===1 ? durations[0] : 1;
+  if(durations.length!==1) allocation.querySelector("p").textContent="Shift lengths vary. Adjust by one minute or enter minutes directly.";
+  const maxes = P.map(p=>S.reduce((a,s,t)=>a+(p.absent[t]?0:s.end-s.start),0));
+  const fmt = v=>Number(v.toFixed(6));
+  const controls = [];
+  const setTarget = (i,v)=>{targetInputs[i].value=fmt(Math.max(0,Math.min(maxes[i],v)));};
+  const reset = weighted=>suggestedMinutes({players:P,shifts:S,n},weighted).forEach((v,i)=>setTarget(i,v));
+  let initialized = targetInputs.some(x=>+x.value>0);
+  targetInputs.forEach((x,i)=>{x.max=maxes[i];setTarget(i,+x.value);});
+  function initializeTargets(){if(!initialized){reset(true);initialized=true;}}
+  for(const i of P.map((_,i)=>i).sort((a,b)=>P[a].name.localeCompare(P[b].name))){
+    const line=document.createElement("div");line.className="allocation-row";
+    line.innerHTML=`<div><strong>${esc(P[i].name)}</strong><small>${maxes[i]} min available</small></div><button type="button" aria-label="Decrease ${esc(P[i].name)} minutes">−</button><input type="number" min="0" max="${maxes[i]}" step="any" aria-label="${esc(P[i].name)} target minutes"><button type="button" aria-label="Increase ${esc(P[i].name)} minutes">+</button>`;
+    const [minus,plus]=line.querySelectorAll("button"),input=line.querySelector("input");
+    const adjust=delta=>{setTarget(i,+targetInputs[i].value+delta);form.dataset.edited="1";budget();};
+    minus.onclick=()=>adjust(-step);plus.onclick=()=>adjust(step);
+    input.oninput=()=>{setTarget(i,Number(input.value)||0);form.dataset.edited="1";budget();};
+    controls.push({i,input,minus,plus});allocation.querySelector(".allocation-list").append(line);
+  }
+  allocation.querySelector("#resetEqual").onclick=()=>{reset(false);initialized=true;form.dataset.edited="1";budget();};
+  if(val("mode")==="Custom") initializeTargets();
   const budget = () => {
     for (const key of halves) {
       const halvesMode = val("keeper") === "Halves";
@@ -477,9 +506,11 @@ export function profileForm(build) {
     for (const b of modeCards.children) b.setAttribute("aria-pressed", String(b.dataset.pick === val("mode")));
     for (const b of keeperCards.children) b.setAttribute("aria-pressed", String(b.dataset.pick === keeperMode));
     const custom = val("mode") === "Custom";
-    rolesPanel.querySelector("summary").textContent = custom ? "Individual minute targets and positions" : "Review player positions";
-    if (custom) rolesPanel.open = true;
-    rolesPanel.classList.toggle("show-targets", custom);
+    rolesPanel.querySelector("summary").textContent = "Review player positions (optional)";
+    allocation.hidden = !custom;
+    rolesPanel.classList.remove("show-targets");
+    for(const {i,input,minus,plus} of controls){const v=+targetInputs[i].value;if(document.activeElement!==input)input.value=v;minus.disabled=v<=0;plus.disabled=v>=maxes[i];}
+
     const r = {
       allowConsecutiveRests: !$("#allowConsecutiveRests").checked,
       requireBothHalves: $("#requireBothHalves").checked,
@@ -514,7 +545,7 @@ export function profileForm(build) {
     );
     const mode = val("mode"),
       available = n * total,
-      diff = available - sum;
+      diff = fmt(available - sum);
     $("#modeTitle").textContent =
       mode === "Custom"
         ? "Individual targets active"
@@ -535,7 +566,7 @@ export function profileForm(build) {
     $("#budget").textContent =
       mode === "Custom"
         ? "Target budget: " +
-          sum +
+          fmt(sum) +
           " / " +
           available +
           " min · " +
@@ -550,6 +581,8 @@ export function profileForm(build) {
           (available / P.length).toFixed(1) +
           " min per player on average." +
           (sum > 0 ? " Entered targets: " + sum + " min (inactive)." : "");
+    $("#budget").style.setProperty("--allocated", Math.min(100,Math.max(0,sum/available*100))+"%");
+    $("#budget").classList.toggle("allocation-budget",custom);
     form.querySelector('[value="build"]').disabled =
       mode === "Custom" && Math.abs(diff) > 0.001;
   };
@@ -591,7 +624,7 @@ export function profileForm(build) {
           p.name +
             " already plays that role as a primary. Choose a different development role.",
         );
-      profiles[p.key] = { main, alt, alt2, gk, target };
+      profiles[p.key] = { main, alt, alt2, gk, target, timePreference: p.timePreference };
       trials[p.key] = dev;
     }
     const settings = { mode: val("mode"), keeper: val("keeper") };
@@ -722,7 +755,7 @@ export function profileForm(build) {
       }
       if (reuse)
         for (const p of changed) {
-          const { target, ...prefs } = profiles[p.key];
+          const { target, timePreference, ...prefs } = profiles[p.key];
           saveRoles(state.team, p.key, { ...prefs, dev: trials[p.key] });
         }
       Object.assign(state.game, {

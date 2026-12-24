@@ -59,7 +59,7 @@ function generate(m) {
       .forEach((el) => (el.disabled = false));
   };
   worker = new Worker(
-    new URL("./solveWorker.js?v=auto-shift1", import.meta.url),
+    new URL("./solveWorker.js?v=minute-targets1", import.meta.url),
     {
       type: "module",
     },

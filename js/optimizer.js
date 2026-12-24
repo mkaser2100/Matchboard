@@ -11,25 +11,23 @@ export function kind(p, r) {
     : "invalid";
 }
 // The effective target is shared by the planner and its review screen.
+export function suggestedMinutes(m, weighted = false) {
+  const totals = m.players.map(() => 0);
+  const weights = m.players.map(p => weighted ? ({more:1.25,less:0.75}[p.timePreference] || 1) : 1);
+  for (const [t,s] of m.shifts.entries()) {
+    const duration = s.end-s.start;
+    const eligible = m.players.map((p,i)=>i).filter(i=>!m.players[i].absent?.[t]);
+    // Allocate whole shifts, favoring the lowest weighted accumulated time.
+    eligible.sort((a,b)=>totals[a]/weights[a]-totals[b]/weights[b] || a-b);
+    for (const i of eligible.slice(0,m.n)) totals[i]+=duration;
+  }
+  return totals;
+}
 export function minuteTarget(m, p) {
-  if (
-    m.settings.mode !== "Custom" &&
-    m.players.some((q) => q.absent?.some(Boolean))
-  )
-    return m.shifts.reduce(
-      (sum, s, t) =>
-        sum +
-        (p.absent?.[t]
-          ? 0
-          : ((s.end - s.start) * m.n) /
-            m.players.filter((q) => !q.absent?.[t]).length),
-      0,
-    );
-  return m.settings.mode === "Custom"
-    ? Number(p.target || 0)
-    : m.players.length
-      ? (m.total * m.n) / m.players.length
-      : 0;
+  if (m.settings.mode === "Custom") return Number(p.target || 0);
+  if (m.settings.mode === "Balanced" && m.players.some(q=>q.timePreference && q.timePreference!=="standard"))
+    return suggestedMinutes(m,true)[m.players.indexOf(p)] || 0;
+  return m.shifts.reduce((sum,s,t)=>sum+(p.absent?.[t]?0:(s.end-s.start)*m.n/Math.max(1,m.players.filter(q=>!q.absent?.[t]).length)),0);
 }
 // Adjustment to frozen planned minutes based on the actual live log.
 export function minuteOffset(m, i) {
