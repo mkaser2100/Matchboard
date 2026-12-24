@@ -411,7 +411,7 @@ export function profileForm(build) {
     return group;
   };
   const playing = section("1. Playing time", "How do you want to distribute minutes?");
-  const modeCards = cards("mode", [["Equal","Equal","Everyone plays as equally as possible."],["Balanced","Balanced","Balance minutes and positions."],["Custom","Custom","Set minutes for each player."]], v => { form.querySelector('[aria-label="mode"]').value = v; if(v === "Custom") initializeTargets(); });
+  const modeCards = cards("mode", [["Equal","Equal","Give every player as much equal playing time as possible."],["Balanced","Balanced","Distribute minutes based on roster playing time preferences."],["Custom","Custom","Set individual playing time targets for this game."]], v => { form.querySelector('[aria-label="mode"]').value = v; if(v === "Custom") initializeTargets(); });
   playing.append(form.querySelector(".minute-settings"), modeCards, $("#budget"), rolesPanel);
   $("#modeTitle").parentElement.hidden = true;
   rolesPanel.querySelector("summary").textContent = "Review player positions";
@@ -551,7 +551,7 @@ export function profileForm(build) {
         ? "Individual targets active"
         : mode === "Equal"
           ? "Equal playing time"
-          : "Balance minutes and positions";
+          : "Use roster playing time preferences";
     $("#modeHelp").textContent =
       mode === "Custom"
         ? "The planner prioritizes your targets over tactical preferences. Mandatory rotation and approved positions still come first."
