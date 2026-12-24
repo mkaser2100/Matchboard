@@ -3,8 +3,6 @@ import { model, panel, profileForm, automaticStart } from "./playerProfiles.js";
 import {
   kind,
   hardIssues,
-  restLimit,
-  rotationPreferences,
 } from "./optimizer.js";
 import { fmtMin, signedMin } from "./minuteReview.js";
 import { review, renderReview } from "./planReview.js?v=1";
@@ -108,6 +106,7 @@ export function matrix(proposed = null, m = model(), container = null) {
     m = pending.model;
   }
   const root = container || modal;
+  const planbar = container ? (container.querySelector(".planbar") || (container.previousElementSibling?.matches(".planbar") ? container.previousElementSibling : null)) : null;
   const query = (selector) => root.querySelector(selector);
   const rows = proposed || m.shifts.map((s) => s.ids);
   const report = review(m, rows);
@@ -120,7 +119,6 @@ export function matrix(proposed = null, m = model(), container = null) {
       const key = i + "," + t;
       conflicts.set(key, [...(conflicts.get(key) || []), issue.message]);
     }
-  const limit = restLimit(m.settings);
   const S = m.shifts;
   const label = (s, i) => s.locked || s.locks.includes(i);
   const render = container
@@ -137,15 +135,6 @@ export function matrix(proposed = null, m = model(), container = null) {
           ">Use this plan</button><button id=discardPlan>Discard draft</button>"
         : "") +
       "</div>" +
-      "<small>Tap a cell to edit or a time to lock a shift. </small>" +
-      "<small>Mandatory: maximum " +
-      limit +
-      " consecutive rest" +
-      (limit === 1 ? "" : "s") +
-      (rotationPreferences(m.settings).requireBothHalves
-        ? " · everyone plays in both halves"
-        : "") +
-      ". Red cells indicate conflicts.</small>" +
       '<div class="row key">' +
       ["primary", "secondary", "trial", "keeper", "bench", "invalid"]
         .map(
@@ -249,6 +238,17 @@ export function matrix(proposed = null, m = model(), container = null) {
   if (container) {
     const actions = container.firstElementChild;
     actions.classList.add("draftActions");
+    if (planbar) {
+      planbar.classList.add("compact-plan-actions");
+      if (!proposed && !state.game.unplanned && !planbar.querySelector('[data-action="fieldShift"], [data-action="lineup"]')) {
+        const field = document.createElement("button");
+        field.type = "button";
+        field.dataset.action = "lineup";
+        field.textContent = "View shifts on field";
+        planbar.append(field);
+      }
+      query(".health").append(planbar);
+    }
     const detail = query("#planReview");
     detail.before(query(".key"));
   }
