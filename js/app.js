@@ -86,7 +86,6 @@ function openHistoryGame(i) {
   if (game === state.game) {
     day = false;
     planGame = null;
-    state.fieldShifts = false;
     state.shiftIndex = 0;
     draw();
   } // Resume the same shift and view.
@@ -213,7 +212,6 @@ function gameMenu(i) {
 export function draw() {
   if (lastTeam !== state.team || lastGame !== state.game) {
     day = false;
-    state.fieldShifts = false;
     clearView(true);
     lastTeam = state.team;
     lastGame = state.game;
@@ -251,6 +249,7 @@ export function draw() {
   }
   $("#crumbs").innerHTML = "";
   if (day) state.shiftIndex = state.game.live?.index || 0;
+  else if (state.game.unplanned) state.shiftIndex = 0;
   let s = current(),
     a = day && state.game.live ? state.game.live.current.slots : s.slots;
   const g = state.game;
@@ -267,7 +266,7 @@ export function draw() {
       ["print", "Print"],
       ["removeGame", "Delete game"],
     ])}</div>
-    <div class="row views"><button aria-pressed="${!planGame && !day}" data-action="lineup">Starting lineup</button>
+    <div class="row views"><button aria-pressed="${!planGame && !day}" data-action="lineup">${g.unplanned ? "Starting lineup" : "Lineups"}</button>
     <button aria-pressed="${!!planGame}" data-action="subTab">Sub plan${hasDraft() ? " · Draft" : ""}</button>
     <button aria-pressed="${day}" data-action="day">Game day</button></div>`;
   main
@@ -276,7 +275,7 @@ export function draw() {
   if (planGame) {
     main.insertAdjacentHTML(
       "beforeend",
-      `<div class="row planbar"><button data-action=rotate>${g.unplanned ? "Build sub plan" : "Build new sub plan"}</button>${hasDraft() ? "" : "<button data-action=fieldShift>View shifts on field</button>"}</div>`,
+      `<div class="row planbar"><button data-action=rotate>${g.unplanned ? "Build sub plan" : "Build new sub plan"}</button></div>`,
     );
     if (!modal.open) modal.replaceChildren();
     const grid = document.createElement("section");
@@ -288,8 +287,8 @@ export function draw() {
   const ready = complete(g);
   main.insertAdjacentHTML(
     "beforeend",
-    `<nav aria-label="Shifts" ${g.unplanned || day || !state.fieldShifts ? "hidden" : ""}>${timeline(g)}</nav>
-    <div class=layout><div><div class="row fieldbar"><b>${state.fieldShifts && !day ? "Shift " + (state.shiftIndex + 1) : "Starters"} · ${a.filter((p) => p.id >= 0).length}/${g.n}</b>
+    `<nav aria-label="Shifts" ${g.unplanned || day ? "hidden" : ""}>${timeline(g)}</nav>
+    <div class=layout><div><div class="row fieldbar"><b>${!g.unplanned && !day ? "Shift " + (state.shiftIndex + 1) : "Starters"} · ${a.filter((p) => p.id >= 0).length}/${g.n}</b>
     <label>Formation <select aria-label="Formation" data-formation>${options([...systems[g.n], "Custom"], s.f)}</select></label>
     ${menu("Shift actions", [
       ["resetFormation", "Reset formation"],
@@ -336,7 +335,7 @@ export function draw() {
       benchOptions() +
       `<div class=nextStep>${!ready ? "<p>Tap a jersey or drag a bench player to fill every open position.</p>" : g.unplanned ? "<small>Generate a plan to see projected minutes.</small>" : ""}
     <button class="primary wide" data-action=subTab>${hasDraft() ? "Review draft" : g.unplanned ? "Build sub plan →" : "Review sub plan →"}</button>
-    ${!g.unplanned ? "<button class=wide data-action=fieldShift>View shifts on field</button>" : ""}</div></section>` +
+    </div></section>` +
       (g.unplanned
         ? "<section><button data-action=playingTime>Playing time history</button></section>"
         : "<section><h3>Planned minutes</h3>" +
@@ -372,7 +371,7 @@ export function draw() {
   if (!ready) main.querySelector(".nextStep button").disabled = true;
   bindBench();
   let nav = $("nav");
-  if (!nav.hidden)
+  if (!nav.hidden && $("nav .on"))
     nav.scrollLeft =
       $("nav .on").offsetLeft - nav.offsetLeft - nav.clientWidth / 2 + 45;
   document.querySelectorAll(".player").forEach(bind);
@@ -449,15 +448,6 @@ const actions = {
     draw();
     window.scrollTo(0, 0);
   },
-  fieldShift: () => {
-    if (hasDraft())
-      return alert("Use the draft first to view it on the field.");
-    day = false;
-    planGame = null;
-    state.fieldShifts = true;
-    draw();
-    window.scrollTo(0, 0);
-  },
   subTab: () => {
     if (state.game.unplanned && !hasDraft()) actions.rotate();
     else actions.matrix();
@@ -502,6 +492,7 @@ const actions = {
   details,
   duplicate: () => newGame(state.game),
   shift: (index) => {
+    if (state.game.unplanned || !state.game.shifts[index]) return;
     state.shiftIndex = index;
     draw();
   },
@@ -509,7 +500,6 @@ const actions = {
   lineup: () => {
     day = false;
     state.shiftIndex = 0;
-    state.fieldShifts = false;
     clearView();
     planGame = null;
     draw();
