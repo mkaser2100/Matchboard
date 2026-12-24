@@ -6,7 +6,7 @@ This is a proposed regression standard, not a record of completed tests. Use fic
 |---|---|
 | Startup | Serve over HTTP; no console/import errors; worker and WASM load; deployed Pages paths work |
 | Roster | Add/edit/remove, duplicate names, role changes, preferences, Undo; historical games remain intact |
-| Games | All formats; one/two halves; 40 min/8 shifts and 60 min/8 shifts; date/time ordering; availability; delete/undo/reload |
+| Games | All formats; one/two halves; 40 min/8 shifts and 60 min/8 shifts; date/time ordering; remembered settings by team/format and reload; all three lineup sources; separate availability editor Done/Cancel and insufficient players; edit/duplicate; delete/undo/reload |
 | Minutes | Equal, Balanced standard/more/less, Custom valid/invalid budgets; total field minutes conserved; target variance accurate |
 | Rotation | Competitive/Balanced/Development; competitive cap flexibility; approved roles only; locks and opening lineup respected |
 | Keepers | Full game, halves, split halves, flexible, ineligible keeper and incompatible locks; total keeper minutes correct |
@@ -15,7 +15,7 @@ This is a proposed regression standard, not a record of completed tests. Use fic
 | Live | Kickoff, halftime, restart, late substitutions, replan, end game; actual minutes distinct from planned |
 | Persistence | Guest reload, sign-in, autosave, offline/reconnect, rapid edits, two-device conflict, failed local storage |
 | Security | Two test accounts cannot read/write each other's data; anonymous access denied; no privileged keys |
-| UI | Phone/tablet/desktop, light/dark, keyboard navigation, focus, toast dismissal and Undo |
+| UI | Phone/tablet/desktop, light/dark, keyboard navigation, focus, toast dismissal and Undo; New game fits tablet landscape with normal/previous lineup; footer remains visible on smaller screens; availability editor scrolls independently |
 | Legacy | Older games without new fields load; saved plans and actual history preserved |
 
 ## Suggested local checks

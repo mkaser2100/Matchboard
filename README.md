@@ -7,7 +7,7 @@ Matchboard helps soccer coaches build lineups, plan substitutions, distribute pl
 ## Quick start
 1. Create or select a team and add players in Roster.
 2. Assign primary, secondary and development positions and playing-time preferences.
-3. Create a game, choose its format, duration, halves and shifts per half, and confirm availability.
+3. Open New game, review the remembered match settings, optionally edit availability, and choose Smart, Previous or Scratch for the starting lineup.
 4. Set the opening lineup and open Build rotation plan. Choose playing time, goalkeeper assignments, substitution preferences and rotation style.
 5. Generate, review and accept the plan. Check planned minutes and use Game day to track actual participation.
 6. Sign in to synchronize your workspace; check the save status before leaving.
