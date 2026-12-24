@@ -547,3 +547,56 @@ body.light .ng-form .ng-edit { color: #08765e; }
   .ng-form .ng-methods legend { padding-bottom: 5px; }
   .ng-form #ngSource { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; gap: 10px; margin-top: 5px; }
 }
+
+/* Lineup workspace: keep minutes out of the bench column. */
+@media screen and (min-width: 850px) and (orientation: landscape) {
+  main .layout:has(> aside > section .stat) {
+    align-items: stretch;
+  }
+  main .layout:has(> aside > section .stat) > aside {
+    display: contents;
+  }
+  main .layout > aside > section:has(.stat) {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 24px;
+    row-gap: 4px;
+    margin: 0;
+  }
+  main .layout > aside > section:has(.stat) > :not(.stat) {
+    grid-column: 1 / -1;
+  }
+  main .layout > aside > section:has(.stat) > .stat {
+    margin: 4px 0;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto;
+  }
+  main .layout:has(> aside > section .stat) > aside > section:first-child {
+    grid-column: 2;
+    grid-row: 1;
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    align-items: center;
+    gap: 6px;
+  }
+  main .layout:has(> aside > section .stat) > aside > section:first-child > h3 {
+    flex: 1;
+  }
+  main .layout:has(> aside > section .stat) > aside > section:first-child > button[data-bench] {
+    flex: 1 1 42%;
+    min-width: 0;
+  }
+  main .layout:has(> aside > section .stat) > aside > section:first-child > :not(h3):not(button) {
+    flex: 1 0 100%;
+    min-width: 0;
+  }
+  main .layout:has(> aside > section .stat) > aside > section:first-child > .nextStep {
+    margin-top: auto;
+  }
+}
+@media screen and (orientation: portrait) {
+  main .layout { grid-template-columns: minmax(0, 1fr); }
+}
