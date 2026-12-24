@@ -5,7 +5,7 @@ export function home() {
   state.game = state.team = null;
   $("#crumbs").replaceChildren();
   $("#teamPicker").replaceChildren();
-  $("#save").hidden = !state.dirty;
+
   main.innerHTML =
     "<section class=hero><h2>Which team?</h2>" +
     state.teams
@@ -20,7 +20,7 @@ export function home() {
           " players</button>",
       )
       .join("") +
-    '<button class=primary data-action="newTeam">+ New team</button> <button data-action="sample">Try sample team</button><p>Build a lineup freely. Sign in when you save or load teams.</p></section>';
+    '<button class=primary data-action="newTeam">+ New team</button> <button data-action="sample">Try sample team</button><p>Build a lineup freely. Sign in to sync your teams across devices.</p></section>';
 }
 export function pick(i) {
   state.team = state.teams[i];

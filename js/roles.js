@@ -1,6 +1,6 @@
 import { state, esc, popup, main } from "./shared.js";
 import { systems, positions, role } from "./formations.js";
-import { change } from "./supabase.js";
+import { change, undoable } from "./supabase.js";
 const formats = new WeakMap();
 export function snapshot(g) {
   g.profiles ??= {};
@@ -57,7 +57,7 @@ function editPlayer(t,n,original) {
   editor.querySelector("#rpAddSecond").onclick=()=>{editor.querySelector("#rpSecond").hidden=false;editor.querySelector("#rpAddSecond").hidden=true;form.elements.alt2.focus();};
   const sync=()=>{const mainRole=+form.elements.main.value;form.elements.gk.disabled=mainRole===1;if(mainRole===1)form.elements.gk.checked=true;for(const k of keys){const selected=+form.elements[k].value;for(const opt of form.elements[k].options){const v=+opt.value;opt.disabled=!!v&&v!==selected&&keys.some(other=>other!==k&&+form.elements[other].value===v);}}};
   form.addEventListener("change",sync);editor.querySelector("#rpRemoveSecond").addEventListener("click",sync);sync();
-  if(original!==undefined){const remove=document.createElement("button");remove.type="button";remove.className="rp-remove";remove.textContent="Remove from team";remove.onclick=()=>{if(!confirm(`Remove ${original} from the team? Saved games stay unchanged.`))return;freezeGames(t);t.roster=t.roster.filter(x=>x!==original);for(const f of [5,7,9,11])if(t.profiles)delete t.profiles[f+":"+original];if(t.jerseyNumbers)delete t.jerseyNumbers[original];if(t.timePreferences)delete t.timePreferences[original];dialog.close();change(false);};save.after(remove);}
+  if(original!==undefined){const remove=document.createElement("button");remove.type="button";remove.className="rp-remove";remove.textContent="Remove from team";remove.onclick=()=>{if(!confirm(`Remove ${original} from the team? Saved games stay unchanged.`))return;const before=structuredClone({roster:t.roster,profiles:t.profiles,jerseyNumbers:t.jerseyNumbers,timePreferences:t.timePreferences});freezeGames(t);t.roster=t.roster.filter(x=>x!==original);for(const f of [5,7,9,11])if(t.profiles)delete t.profiles[f+":"+original];if(t.jerseyNumbers)delete t.jerseyNumbers[original];if(t.timePreferences)delete t.timePreferences[original];dialog.close();change(false);undoable(`${original} removed.`,()=>{if(state.teams.includes(t)&&!t.roster.includes(original)){for(const k of Object.keys(before)){if(k==="roster")t.roster.splice(Math.min(before.roster.indexOf(original),t.roster.length),0,original);else if(before[k]){t[k]??={};for(const [key,value] of Object.entries(before[k]))if(key===original||key.endsWith(":"+original))t[k][key]=value;}}}});};save.after(remove);}
   form.elements.name.focus();
 }
 export function saveRoles(t, key, p) {

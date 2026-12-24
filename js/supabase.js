@@ -8,47 +8,43 @@ let db,
   version = 0,
   pendingName = "",
   intent = "load";
-// Track saved objects separately from the editable workspace.
-let savedTeams = [],
-  savedRefs = [];
-function captureRefs(teams) {
-  return teams.map((team) => ({ team, games: [...team.games] }));
+// One account-wide queue; never overlap cloud writes.
+let savedTeams = [], savedRefs = [], timer, inFlight = false, conflict = false;
+let localOK = true;
+const draftKey = () => "matchboard.draft.v3:" + (owner || "guest");
+function captureRefs(teams) { return teams.map(team => ({team, games:[...team.games]})); }
+function checkpoint() {
+  try { localStorage.setItem(draftKey(), JSON.stringify({revision, teams:state.teams})); localOK=true; }
+  catch { localOK=false; }
 }
-export async function deleteSavedGame(team, game) {
-  if (state.busy) throw Error("Another operation is running. Try again.");
-  const ti = savedRefs.findIndex((x) => x.team === team);
-  const gi = ti < 0 ? -1 : savedRefs[ti].games.indexOf(game);
-  if (gi < 0) return false; // Unsaved draft: no cloud record to delete.
-  if (!db || !owner || !session || session.user.id !== owner)
-    throw Error("Sign in again before deleting a saved game.");
-  const next = structuredClone(savedTeams);
-  next[ti].games.splice(gi, 1);
-  state.busy = true;
-  const workspace = $("main"),
-    headerEl = $("header");
-  workspace.inert = headerEl.inert = true;
-  statusText("Deleting game…");
-  try {
-    const { data, error } = await db
-      .from(table)
-      .update({ teams: next, revision: revision + 1 })
-      .eq("owner_id", owner)
-      .eq("revision", revision)
-      .select("revision")
-      .maybeSingle();
-    if (error) throw error;
-    if (!data)
-      throw Error(
-        "Another session changed your teams. Reload saved teams before retrying.",
-      );
-    revision = data.revision;
-    savedTeams = next;
-    savedRefs[ti].games.splice(gi, 1);
-    return true;
-  } finally {
-    state.busy = false;
-    workspace.inert = headerEl.inert = false;
-  }
+function readDraft(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } }
+function dropDraft(key) { try { localStorage.removeItem(key); } catch {} }
+function schedule(delay=800) {
+  clearTimeout(timer);
+  if (!state.dirty) return;
+  checkpoint();
+  if (conflict) { statusText("Sync conflict · edits kept locally"); return; }
+  if (!owner) { statusText(localOK ? "Saved locally · sign in to sync" : "Local save failed"); return; }
+  if (!navigator.onLine) { statusText(localOK ? "Offline · saved locally" : "Offline · not saved"); return; }
+  statusText("Saving…");
+  timer=setTimeout(flush,delay);
+}
+async function flush() {
+  if (!state.dirty || !owner || conflict || !navigator.onLine) return;
+  if (inFlight || state.busy) { schedule(); return; }
+  inFlight=true;
+  try { await persist(); }
+  catch(e) { statusText(conflict ? "Sync conflict · edits kept locally" : "Sync failed · retry"); $("#feedback").textContent=e.message || "Unable to sync changes."; }
+  finally { inFlight=false; }
+}
+window.addEventListener("online",()=>schedule(0));
+window.addEventListener("offline",()=>{if(state.dirty)schedule();});
+export function undoable(message, undo) {
+  const feedback=$("#feedback"); feedback.replaceChildren(document.createTextNode(message+" "));
+  const button=document.createElement("button"); button.textContent="Undo";
+  button.onclick=()=>{if(state.busy)return; feedback.replaceChildren(); undo(); change(false);};
+  feedback.append(button);
+  setTimeout(()=>{if(button.isConnected)feedback.replaceChildren();},10000);
 }
 const rememberKey = "matchboard.remember.v2";
 // Session-only by default. Persistent login is opt-in.
@@ -73,9 +69,8 @@ export function change(gameEdited = true) {
   if (gameEdited && state.game) state.game.updatedAt = new Date().toISOString();
   version++;
   state.dirty = true;
+  schedule();
   screens.draw();
-  $("#save").hidden = false;
-  statusText("Unsaved changes");
 }
 function header() {
   $("#account").innerHTML =
@@ -88,8 +83,8 @@ function header() {
   if (session)
     $("#logout").onclick = async () => {
       if (
-        state.busy ||
-        (state.dirty && !confirm("Discard unsaved changes and sign out?"))
+        state.busy || inFlight ||
+        (state.dirty && !confirm("Changes are not synced. Sign out anyway? Local recovery is retained."))
       )
         return;
       const { error } = await db.auth.signOut({ scope: "local" });
@@ -101,6 +96,7 @@ function header() {
     };
 }
 function clearWorkspace() {
+  clearTimeout(timer); conflict=false;
   state.dirty = false;
   state.teams = [];
   savedTeams = [];
@@ -117,7 +113,7 @@ function clearWorkspace() {
   header();
 }
 function start(action) {
-  if (state.busy) return;
+  if (state.busy || inFlight) return;
   intent = action;
   $("#feedback").textContent = "";
   if (!db) {
@@ -319,15 +315,20 @@ async function openAccount() {
     state.username = data.username;
     savedTeams = structuredClone(data.teams);
     savedRefs = captureRefs(data.teams);
-    state.teams = [...data.teams, ...state.teams];
+    const recovered=readDraft(draftKey());
+    const guest=state.teams;
+    if (recovered && recovered.revision === revision) {
+      state.teams=[...recovered.teams,...guest]; state.dirty=true;
+    } else if (recovered) {
+      state.teams=recovered.teams; state.dirty=true; conflict=true;
+    } else state.teams=[...data.teams,...guest];
+    if (guest.length) state.dirty=true;
+    if(state.dirty && !conflict) {checkpoint(); if(localOK)dropDraft("matchboard.draft.v3:guest");}
   }
   modal.close();
   header();
-  if (intent === "save") await persist();
-  else {
-    screens.home();
-    statusText(state.dirty ? "Draft included · unsaved" : "Teams loaded");
-  }
+  screens.home();
+  if(state.dirty) schedule(); else statusText("All changes saved");
 }
 async function register() {
   const { data, error } = await db
@@ -356,28 +357,22 @@ async function persist() {
     .select("revision")
     .maybeSingle();
   if (error) throw error;
-  if (!data)
+  if (!data) { conflict=true;
     throw Error(
       "Save conflict. Another session changed your teams. Your edits have not been saved.",
-    );
+    ); }
   revision = data.revision;
   savedTeams = payload;
   savedRefs = refs;
   state.dirty = version !== snapshot;
-  statusText(
-    state.dirty
-      ? "Unsaved changes"
-      : "Saved at " +
-          new Date().toLocaleTimeString([], {
-            hour: "numeric",
-            minute: "2-digit",
-          }),
-  );
+  if(state.dirty) schedule();
+  else { dropDraft(draftKey()); statusText("All changes saved"); }
+
 }
 export async function connect() {
   screens.home();
   header();
-  $("#save").onclick = () => start("save");
+  $("#save").onclick = () => owner ? schedule(0) : start("save");
   const recovery = location.hash.includes("type=recovery");
   try {
     db = window.supabase.createClient(
@@ -388,6 +383,7 @@ export async function connect() {
     const { data, error } = await db.auth.getSession();
     if (error) throw error;
     session = data.session;
+    if(!session) {const guest=readDraft(draftKey()); if(guest){state.teams=guest.teams;state.dirty=true;screens.home();schedule();}}
     header();
     if (recovery && session) authForm("update");
     else if (
@@ -424,7 +420,7 @@ modal.addEventListener("cancel", (e) => {
   if (state.busy) e.preventDefault();
 });
 window.onbeforeunload = (e) => {
-  if (state.dirty || state.busy) {
+  if ((state.dirty && (!localOK || owner)) || state.busy || inFlight) {
     e.preventDefault();
     e.returnValue = true;
   }

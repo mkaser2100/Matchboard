@@ -378,8 +378,7 @@ export function draw() {
   document.querySelectorAll(".player").forEach(bind);
 }
 export function sample() {
-  state.dirty = true;
-  statusText("Unsaved");
+
   let n =
     "Sofia Grace Maya Ivy Nora Lucy Lily Ella Ava Mia Ruby Kate Zoey Quinn".split(
       " ",
@@ -415,6 +414,7 @@ export function sample() {
   home();
   state.team = state.teams.at(-1);
   openGame(0);
+  change(false);
 }
 Object.assign(screens, {
   syncOpening,

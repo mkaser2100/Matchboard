@@ -12,7 +12,7 @@ import {
   $,
   statusText,
 } from "./shared.js";
-import { change, deleteSavedGame } from "./supabase.js";
+import { change, undoable } from "./supabase.js";
 import { prepare } from "./coaching.js";
 import { build } from "./lineup.js";
 export function newGame(template) {
@@ -260,41 +260,17 @@ export async function removeListedGame(index) {
     !confirm(
       "Delete this game and all its shifts?\n\n" +
         description +
-        "\n\nSaved games are deleted immediately. Other unsaved changes are not saved.",
+        "\n\nThis change is saved automatically.",
     )
   )
     return;
   if (modal.open) modal.close();
-  const wasDirty = state.dirty;
-  let persisted;
-  try {
-    persisted = await deleteSavedGame(team, game);
-  } catch (error) {
-    $("#feedback").textContent = "Delete failed: " + error.message;
-    statusText(
-      wasDirty ? "Unsaved changes · delete failed" : "Delete failed · retry",
-    );
-    return;
-  }
   const actualIndex = team.games.indexOf(game);
-  if (actualIndex < 0) return;
-  team.games.splice(actualIndex, 1);
-  if (state.game === game) {
-    state.game = null;
-    state.shiftIndex = 0;
-  }
-  if (modal.open) modal.close();
-  if (!persisted) change(false);
-  else {
-    state.dirty = wasDirty;
-    screens.draw();
-    statusText(
-      wasDirty
-        ? "Game deleted · unsaved changes remain"
-        : "Game successfully deleted",
-    );
-  }
-  showDeleteNotice(persisted);
+  if(actualIndex<0)return;
+  team.games.splice(actualIndex,1);
+  if(state.game===game){state.game=null;state.shiftIndex=0;}
+  change(false);
+  undoable("Game removed.",()=>{if(state.teams.includes(team)&&!team.games.includes(game))team.games.splice(Math.min(actualIndex,team.games.length),0,game);});
 }
 export function openGame(i) {
   state.game = state.team.games[i];

@@ -17,9 +17,9 @@ export const $ = (s) => document.querySelector(s),
       .replaceAll('"', "&quot;"),
   copy = structuredClone;
 export function statusText(v) {
-  $("#save").hidden = !state.dirty;
+  $("#save").hidden = !/sync failed|local save failed/i.test(v);
   $("#status").textContent = v;
-  $("#status").dataset.tone = /unsaved|failed/i.test(v) ? "dirty" : "clean";
+  $("#status").dataset.tone = /unsaved|failed|offline|conflict/i.test(v) ? "dirty" : "clean";
 }
 export function popup(title, html, ok, fn) {
   modal.innerHTML =
