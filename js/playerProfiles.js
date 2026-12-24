@@ -326,14 +326,7 @@ export function profileForm(build) {
       '<section class="rotation-style"><h3>Rotation style</h3><p>Choose how players rotate between positions. Playing time is controlled separately.</p><div class="rotation-choices" role="group" aria-label="Rotation style">' +
       [["Competitive", "Prioritize player strengths and positional consistency."], ["Balanced", "Balance positional strengths with player development."], ["Development", "Give players more opportunities in different positions."]].map(([name, desc]) =>
         '<button type="button" data-rotation-style="' + name + '" aria-pressed="false"><strong>' + name + '</strong><small>' + desc + '</small></button>'
-      ).join("") + '</div><small id="rotationStyleStatus" role="status"></small>' +
-      '<details id="rotationCustom"><summary>Customize rotation preferences</summary><div class="rotation-custom">' +
-      '<label>Time in primary positions <output id="primaryValue"></output><small>Target percentage of outfield minutes in a primary position.</small><input type="range" aria-label="primary" min="0" max="100" step="1" value="' + C.primary + '"></label><div class="rotation-scale"><small>More flexibility</small><small>Less flexibility</small></div>' +
-      '<label>Secondary position limit<small>Maximum shifts in secondary or development positions.</small>' + number("cap", C.cap, Math.max(S.length, C.cap)) + '</label>' +
-      '<label>Consecutive shifts before a break<small>Target maximum consecutive shifts on the field. The planner may exceed this when needed.</small>' + number("run", C.run, Math.max(S.length, C.run), 1, 0) + '</label>' +
-      check("continuity", "Keep defensive and midfield units together", C.continuity) + '<small>Avoid changing too many defenders or midfielders at once.</small>' +
-      check("backups", "Prioritize assigned backups", C.backups) + '<small>Favor players assigned as backups for a lineup position.</small>' +
-      '<button type="button" id="rotationReset">Reset to Balanced</button></div></details></section>' +
+      ).join("") + '</div></section>' +
       check("start", "Preserve opening lineup", C.start) +
       check(
         "favorPrimary",
@@ -394,8 +387,6 @@ export function profileForm(build) {
     "invalid",
     (e) => {
       if (rolesPanel.contains(e.target)) rolesPanel.open = true;
-      if ($("#rotationCustom").contains(e.target)) $("#rotationCustom").open = true;
-      if ($("#rotationCustom").contains(e.target)) $("#rotationCustom").open = true;
     },
     true,
   );
@@ -423,27 +414,18 @@ export function profileForm(build) {
   };
 
   const val = (k) => form.querySelector('[aria-label="' + k + '"]').value;
-  const rotationFields = ["cap", "primary", "run", "continuity", "backups"];
-  const readStyle = () => ({ cap: +val("cap"), primary: +val("primary"), run: +val("run"), continuity: $("#continuity").checked, backups: $("#backups").checked });
+  // Legacy custom configurations fall back to Balanced when settings are saved.
+  let selectedStyle = rotationStyle(C, S.length);
+  if (selectedStyle === "Custom") selectedStyle = "Balanced";
+  const readStyle = () => styleValues(selectedStyle, S.length);
   const updateStyle = () => {
-    const values = readStyle();
-    const style = rotationStyle(values, S.length);
-    $("#rotationCustom").querySelector("summary").textContent = style === "Custom" ? "Customize rotation preferences · Custom" : "Customize rotation preferences";
-    $("#primaryValue").textContent = values.primary + "%";
-    $("#rotationStyleStatus").textContent = style === "Custom" ? "Custom rotation style" : style + " selected";
-    form.querySelectorAll("[data-rotation-style]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.rotationStyle === style)));
+    form.querySelectorAll("[data-rotation-style]").forEach(b =>
+      b.setAttribute("aria-pressed", String(b.dataset.rotationStyle === selectedStyle)));
   };
-  const applyStyle = name => {
-    const p = styleValues(name, S.length);
-    for (const k of ["cap", "primary", "run"]) form.querySelector('[aria-label="' + k + '"]').value = p[k];
-    for (const k of ["continuity", "backups"]) $("#" + k).checked = p[k];
+  form.querySelectorAll("[data-rotation-style]").forEach(b => b.onclick = () => {
+    selectedStyle = b.dataset.rotationStyle;
     form.dataset.edited = "1";
     updateStyle();
-  };
-  form.querySelectorAll("[data-rotation-style]").forEach(b => b.onclick = () => applyStyle(b.dataset.rotationStyle));
-  $("#rotationReset").onclick = () => applyStyle("Balanced");
-  form.addEventListener("input", e => {
-    if (rotationFields.includes(e.target.id || e.target.getAttribute("aria-label"))) updateStyle();
   });
   updateStyle();
   const rows = [...form.querySelectorAll("tbody tr")];
@@ -647,12 +629,11 @@ export function profileForm(build) {
         throw Error(
           "Check GK eligible for " + P[id].name + " or choose another keeper.",
         );
-    for (const k of ["cap", "primary", "rest", "run", "subs"])
+    Object.assign(settings, readStyle());
+    for (const k of ["rest", "subs"])
       settings[k] = +val(k);
     for (const k of [
       "start",
-      "continuity",
-      "backups",
       "allowConsecutiveRests",
       "requireBothHalves",
       "autoSubs",
