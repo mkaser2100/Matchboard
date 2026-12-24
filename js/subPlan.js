@@ -1,7 +1,8 @@
 import { screens, clock, state, modal, $, esc, roleFor } from "./shared.js";
-import { model, panel, profileForm } from "./playerProfiles.js";
+import { model, panel, profileForm, automaticStart } from "./playerProfiles.js";
 import {
   kind,
+  minuteOffset,
   hardIssues,
   restLimit,
   substitutionGoal,
@@ -51,7 +52,7 @@ function generate(m) {
       .forEach((el) => (el.disabled = false));
   };
   worker = new Worker(
-    new URL("./solveWorker.js?v=availability1", import.meta.url),
+    new URL("./solveWorker.js?v=auto-shift1", import.meta.url),
     {
       type: "module",
     },
@@ -69,16 +70,18 @@ function generate(m) {
     draft = { game, base, rows: data.rows, model: structuredClone(m) };
     showGrid();
   };
-  box.textContent = "Planning all shifts…";
+  box.textContent = m.settings.from ? "Planning remaining shifts…" : "Planning all shifts…";
   $("#profiles")
     .querySelectorAll("input,select,button")
     .forEach((el) => (el.disabled = true));
   worker.postMessage(m);
 }
 function apply(rows) {
+  const from = automaticStart(state.game);
   state.game.unplanned = false;
   const shifts = state.game.shifts;
   for (const [t, ids] of rows.entries()) {
+    if (t < from) continue;
     const slots = shifts[t].slots;
     const before = slots.map((p) => p.id);
     for (const [j, p] of slots.entries()) {
@@ -144,6 +147,7 @@ export function review(m, rows) {
       if (k === "trial") trial++;
       maxOn = Math.max(maxOn, (on = r ? on + 1 : 0));
     });
+    min += minuteOffset(m, i);
     totals.push(min);
     const issues = [];
     if (p.dev && !trial)
@@ -188,6 +192,7 @@ export function matrix(proposed = null, m = model(), container = null) {
       : [];
 
   const summary =
+    (m.liveCredit ? "<p>Projected minutes include recorded play plus the current lineup until the next planned handoff.</p>" : "") +
     '<section class="minute-review" aria-label="Playing time review">' +
     '<div class="row minute-review-heading"><strong>Playing time review</strong><span class="minute-mode">' +
     esc(m.settings.mode) +
@@ -357,8 +362,8 @@ export function matrix(proposed = null, m = model(), container = null) {
         (s, t) =>
           '<th><button data-time="' +
           t +
-          '">' +
-          (s.locked ? "🔒 " : "") +
+          '"' + (t < m.settings.from ? ' disabled title="Past or active shift"' : "") + '>' +
+          (s.locked || t < m.settings.from ? "🔒 " : "") +
           clock(s.start) +
           "</button></th>",
       ).join("") +
@@ -379,7 +384,7 @@ export function matrix(proposed = null, m = model(), container = null) {
                 i +
                 "," +
                 t +
-                '" title="' +
+                '"' + (t < m.settings.from ? " disabled" : "") + ' title="' +
                 esc(p.name) +
                 " · " +
                 (r ? esc(roleFor(r, state.game.shifts[t])) : "Bench") +
@@ -388,7 +393,7 @@ export function matrix(proposed = null, m = model(), container = null) {
                 k +
                 (reason ? " rule-conflict" : "") +
                 '">' +
-                (label(s, i) ? "🔒" : "") +
+                (label(s, i) || t < m.settings.from ? "🔒" : "") +
                 (k === "trial" ? "★" : "") +
                 (r || "—") +
                 "</button></td>"
@@ -496,6 +501,7 @@ export function matrix(proposed = null, m = model(), container = null) {
         return matrix(null, model(), container);
       if (hardIssues(m, rows).length) return;
       for (const [t, s] of m.shifts.entries()) {
+        if (t < automaticStart(state.game)) continue;
         state.game.shifts[t].locked = s.locked;
         state.game.shifts[t].locks = [...s.locks];
       }
@@ -517,6 +523,7 @@ export function matrix(proposed = null, m = model(), container = null) {
     (b) =>
       (b.onclick = () => {
         const t = +b.dataset.time;
+        if (t < automaticStart(state.game)) return rerender();
         if (proposed) {
           S[t].locked = !S[t].locked;
           if (S[t].locked) S[t].ids = [...rows[t]];
@@ -536,6 +543,7 @@ export function matrix(proposed = null, m = model(), container = null) {
           p = m.players[i],
           row = rows[t],
           old = row.indexOf(i);
+        if (t < automaticStart(state.game)) return rerender();
         const locked =
           label(s, i) ||
           (proposed && (t < m.settings.from || (!t && m.settings.start)));
@@ -605,6 +613,7 @@ export function matrix(proposed = null, m = model(), container = null) {
         modal.querySelector("#backGrid").onclick = rerender;
         if (modal.querySelector("#lockCell"))
           modal.querySelector("#lockCell").onclick = () => {
+            if (t < automaticStart(state.game)) return rerender();
             s.locks = locked ? s.locks.filter((x) => x !== i) : [...s.locks, i];
             if (proposed) s.ids = [...rows[t]];
             else {
@@ -615,6 +624,7 @@ export function matrix(proposed = null, m = model(), container = null) {
           };
         if (modal.querySelector("#swapGo"))
           modal.querySelector("#swapGo").onclick = () => {
+            if (t < automaticStart(state.game)) return rerender();
             const v = modal.querySelector("#swap").value;
             if (!v) return rerender();
             const candidate = structuredClone(rows),
@@ -641,3 +651,4 @@ export function matrix(proposed = null, m = model(), container = null) {
       }),
   );
 }
+

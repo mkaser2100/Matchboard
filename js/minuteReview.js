@@ -89,7 +89,9 @@ export function minuteReview(m, rows, totals) {
             ? "near"
             : "miss";
     const reasons = [];
-    if (delta > 0.001) {
+    if (m.liveCredit && Math.abs(delta) > 0.001)
+      reasons.push("Replanning includes the recorded match log and projects the current lineup until the next handoff. Earlier shifts cannot be regenerated.");
+    if (!m.liveCredit && delta > 0.001) {
       const fixed = forcedMinutes(m, i),
         rest = restMinimum(m, i);
       if (fixed > goal + 0.001)
@@ -103,7 +105,7 @@ export function minuteReview(m, rows, totals) {
           "The bench-rest limit requires at least " + fmtMin(rest) + " min.",
         );
     }
-    if (delta < -0.001) {
+    if (!m.liveCredit && delta < -0.001) {
       const upper = capacity(m, p, roles);
       if (upper < goal - 0.001)
         reasons.push(
@@ -113,7 +115,7 @@ export function minuteReview(m, rows, totals) {
         );
     }
     if (
-      Math.abs(delta) > 0.001 &&
+      !m.liveCredit && Math.abs(delta) > 0.001 &&
       !achievable.some((v) => Math.abs(v - goal) < 0.001)
     ) {
       const lower = achievable.filter((v) => v < goal).at(-1);
@@ -176,7 +178,7 @@ export function minuteReview(m, rows, totals) {
   // Focus explanations on over-target players, not every possible role pair.
   const coverage = [];
   const included = new Set();
-  for (const i of P.map((_, i) => i).sort(
+  for (const i of (m.liveCredit ? [] : P.map((_, i) => i)).sort(
     (a, b) => totals[b] - reference[b] - (totals[a] - reference[a]),
   )) {
     if (totals[i] <= reference[i] + 0.001) continue;
@@ -217,3 +219,4 @@ export function minuteReview(m, rows, totals) {
     available: m.n * m.total,
   };
 }
+

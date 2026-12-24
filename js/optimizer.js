@@ -31,6 +31,13 @@ export function minuteTarget(m, p) {
       ? (m.total * m.n) / m.players.length
       : 0;
 }
+// Adjustment to frozen planned minutes based on the actual live log.
+export function minuteOffset(m, i) {
+  if (!m.liveCredit) return 0;
+  const prefix = m.shifts.slice(0, m.settings.from).reduce(
+    (a, s) => a + (s.ids.includes(i) ? s.end - s.start : 0), 0);
+  return (m.liveCredit[i] ?? prefix) - prefix;
+}
 export function keeperChangeAllowed(c, s, total) {
   if (c.keeper !== "Halves") return c.keeper === "Flexible";
   const key = c.halves === 1 || s.start < total / 2 ? "firstGK" : "secondGK";
@@ -276,7 +283,7 @@ export function rotationConflict(m) {
   }
   const available = P.map((_, i) => S.map((_, t) => possiblePlay(m, i, t)));
   const action =
-    "Approve an outfield/secondary role, adjust goalkeeper rotation, release conflicting locks, generate from an earlier shift, or change the rest or both-halves rule.";
+    "Approve an outfield/secondary role, adjust goalkeeper rotation, release conflicting future locks, or change the rest or both-halves rule.";
   const problems = [];
   P.forEach((p, i) => {
     const a = available[i];
@@ -564,19 +571,19 @@ export function solve(model, highs, diagnostic = false) {
       rule(trial, ">=", 1, 2000);
     }
     if (share.length && C.favorPrimary !== false) rule(share, ">=", 0, 0.03);
-    const target = minuteTarget(model, p);
+    const target = minuteTarget(model, p), offset = minuteOffset(model, i);
     // Explicit absolute-error variables also let us penalize the largest
     // individual miss rather than simply shifting an overage to another player.
     const delta = "minuteError" + i;
-    rule([...mins, term(delta, -1)], "<=", target);
-    rule([...mins, term(delta)], ">=", target);
+    rule([...mins, term(delta, -1)], "<=", target - offset);
+    rule([...mins, term(delta)], ">=", target - offset);
     rule([term(delta), term("maxMinuteError", -1)], "<=", 0);
     minuteCost.push(term(delta));
     if (C.mode === "Balanced") {
       cost.push(term(delta, 6));
       const step = S[0].end - S[0].start;
-      rule(mins, ">=", Math.floor(target / step) * step, 12);
-      rule(mins, "<=", Math.ceil(target / step) * step, 12);
+      rule(mins, ">=", Math.floor(target / step) * step - offset, 12);
+      rule(mins, "<=", Math.ceil(target / step) * step - offset, 12);
     }
   }
   // For Custom and Equal, optimize minutes first, before tactical preferences.
@@ -611,7 +618,7 @@ export function solve(model, highs, diagnostic = false) {
   const minuteScore = (rows) => {
     const gaps = P.map((p, i) =>
       Math.abs(
-        minuteTarget(model, p) -
+        minuteTarget(model, p) - minuteOffset(model, i) -
           S.reduce(
             (a, s, t) => a + (rows[t].includes(i) ? s.end - s.start : 0),
             0,
@@ -710,3 +717,4 @@ export function solve(model, highs, diagnostic = false) {
     );
   return rows;
 }
+

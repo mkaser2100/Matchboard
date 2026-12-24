@@ -28,8 +28,34 @@ export const defaults = {
   continuity: true,
   backups: true,
 };
-export function model(from = 0) {
+// Before kickoff plan the full game. In a live match never regenerate a
+// confirmed or already-started shift, even if a substitution was missed.
+export function automaticStart(g, now = Date.now()) {
+  const l = g.live;
+  if (l?.done || Array.isArray(g.playingTime?.actual)) return g.shifts.length;
+  if (!l) return 0;
+  const limit = g.halves !== 1 && !l.second ? g.total / 2 : g.total;
+  const elapsed = Math.min(limit, l.base + (l.since ? Math.max(0, now - l.since) / 60000 : 0));
+  const next = g.shifts.findIndex((s, i) => i > l.index && s.start >= elapsed);
+  return next < 0 ? g.shifts.length : next;
+}
+
+// Actual minutes already logged, plus the current lineup until the first
+// future shift. Using its fixed boundary keeps draft signatures stable.
+function liveCredit(g, from) {
+  if (!g.live || g.live.done || !g.live.log?.length || from === 0) return undefined;
+  const cutoff = g.shifts[from]?.start ?? g.total;
+  const result = g.names.map(() => 0);
+  const log = g.live.log;
+  log.forEach(({time, ids}, i) => {
+    const d = Math.max(0, Math.min(cutoff, log[i + 1]?.time ?? cutoff) - time);
+    for (const id of new Set(ids)) if (id >= 0 && id < result.length) result[id] += d;
+  });
+  return result;
+}
+export function model(from) {
   const g = state.game;
+  from = Math.max(automaticStart(g), from ?? 0);
   const shifts = g.shifts.map((s) => ({
     start: s.start,
     end: s.end,
@@ -65,6 +91,7 @@ export function model(from = 0) {
   return {
     players,
     shifts,
+    liveCredit: liveCredit(g, from),
     settings: {
       ...defaults,
       ...g.settings,
@@ -255,12 +282,6 @@ export function profileForm(build) {
       ).join("") +
       '</tbody></table></div><div class="prefs"><label>Keeper rotation' +
       choice("keeper", C.keeper, ["Halves", "Full game", "Flexible"]) +
-      "</label><label>Generate from shift" +
-      choice(
-        "from",
-        "1",
-        S.map((_, i) => String(i + 1)),
-      ) +
       "</label></div>" +
       halves.map(halfControls).join("") +
       '<div class="playing-rules"><h3>Playing time rules</h3>' +
@@ -317,16 +338,16 @@ export function profileForm(build) {
       '<small>GK minutes count toward totals. In Halves, leave the second goalie blank for a full half. To split, choose two different GK-eligible players and a switch time. The opening keeper must match a preserved lineup. Generating previews changes before you apply them.</small><div id=problem role=alert></div><div class="planner-actions"><div><button class=primary value=build>Preview plan</button><small>Generate a recommended substitution plan.</small></div><div><button type=button id=viewGrid>View shifts & locks</button><small>Review and edit the latest preview, or current lineup if no preview exists.</small></div></div><small>Use Save on the main screen to save changes to your account.</small></form>',
   );
   const form = $("#profiles");
-  const live = state.game.live;
-  const minShift = live && !live.done ? Math.min(live.index + 2, S.length) : 1;
-  if (live && !live.done)
+  const game = state.game;
+  if (game.live && !game.live.done)
     form.insertAdjacentHTML(
       "afterbegin",
-      "<p>Replanning keeps the current and earlier shifts fixed. Minute targets use planned shift lengths. Game Day records actual changes separately.</p>",
+      "<p>Replanning only changes future shifts. Recorded minutes and the current lineup are preserved.</p>",
     );
-  const from = form.querySelector("[aria-label=from]");
-  for (const opt of from.options) opt.disabled = Number(opt.value) < minShift;
-  from.value = String(minShift);
+  function canGenerate() {
+    if (automaticStart(game) >= S.length)
+      throw Error("No future shifts remain to replan.");
+  }
   const fold = (node, title, open = false) => {
     const d = document.createElement("details");
     d.innerHTML = "<summary>" + title + "</summary>";
@@ -532,8 +553,7 @@ export function profileForm(build) {
     .setAttribute("aria-label", "Keep settings and close");
 
   function commit(action) {
-    if (action === "build" && live && !live.done && live.index >= S.length - 1)
-      throw Error("Already in the final shift.");
+    if (action === "build") canGenerate();
 
     const profiles = {},
       trials = {};
@@ -670,6 +690,17 @@ export function profileForm(build) {
     }
     finish(false);
     function finish(reuse) {
+      if (state.game !== game) return;
+      if (action === "build") {
+        const start = automaticStart(game);
+        if (start >= S.length) {
+          $("#problem").textContent = "No future shifts remain to replan.";
+          return;
+        }
+        if (game.live && !confirm("Recalculate shifts " + (start + 1) + "–" + S.length +
+          " (" + clock(S[start].start) + "–" + clock(total) +
+          ")? Earlier shifts and actual minutes stay unchanged.")) return;
+      }
       if (reuse)
         for (const p of changed) {
           const { target, ...prefs } = profiles[p.key];
@@ -688,7 +719,7 @@ export function profileForm(build) {
       delete form.dataset.edited;
       change();
       if (action === "save") modal.close();
-      else build(action === "grid" ? null : model(+val("from") - 1));
+      else build(action === "grid" ? null : model());
     }
   }
   function submit(action) {
@@ -708,3 +739,4 @@ export function profileForm(build) {
     submit(e.submitter?.value || "build");
   };
 }
+
