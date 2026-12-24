@@ -39,12 +39,48 @@ async function flush() {
 }
 window.addEventListener("online",()=>schedule(0));
 window.addEventListener("offline",()=>{if(state.dirty)schedule();});
+let activeToast;
+function dismissToast() {
+  activeToast?.();
+}
 export function undoable(message, undo) {
-  const feedback=$("#feedback"); feedback.replaceChildren(document.createTextNode(message+" "));
-  const button=document.createElement("button"); button.textContent="Undo";
-  button.onclick=()=>{if(state.busy)return; feedback.replaceChildren(); undo(); change(false);};
-  feedback.append(button);
-  setTimeout(()=>{if(button.isConnected)feedback.replaceChildren();},10000);
+  dismissToast();
+  const toast = document.createElement("div");
+  toast.className = "mb-undo-toast";
+  const notice = document.createElement("span");
+  notice.className = "mb-toast-message";
+  notice.setAttribute("role", "status");
+  notice.textContent = message;
+  const icon = document.createElement("span");
+  icon.className = "mb-toast-icon";
+  icon.setAttribute("aria-hidden", "true");
+  icon.textContent = "✓";
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "mb-toast-undo";
+  button.textContent = "Undo";
+  const close = document.createElement("button");
+  close.type = "button";
+  close.className = "mb-toast-close";
+  close.setAttribute("aria-label", "Dismiss notification");
+  close.textContent = "×";
+  const progress = document.createElement("span");
+  progress.className = "mb-toast-progress";
+  progress.setAttribute("aria-hidden", "true");
+  let timeout, remaining = 10000, started;
+  const pause = () => { if (timeout !== undefined) { clearTimeout(timeout); timeout = undefined; remaining -= performance.now() - started; } };
+  const dismiss = () => { pause(); toast.remove(); if (activeToast === dismiss) activeToast = undefined; };
+  const resume = () => { if (timeout !== undefined || !toast.isConnected || toast.matches(":hover, :focus-within")) return; started = performance.now(); timeout = setTimeout(dismiss, Math.max(0, remaining)); };
+  activeToast = dismiss;
+  button.onclick = () => { if (state.busy) return; dismiss(); undo(); change(false); };
+  close.onclick = dismiss;
+  toast.addEventListener("pointerenter", pause);
+  toast.addEventListener("pointerleave", resume);
+  toast.addEventListener("focusin", pause);
+  toast.addEventListener("focusout", () => queueMicrotask(resume));
+  toast.append(icon, notice, button, close, progress);
+  document.body.append(toast);
+  resume();
 }
 const rememberKey = "matchboard.remember.v2";
 // Session-only by default. Persistent login is opt-in.
@@ -96,6 +132,7 @@ function header() {
     };
 }
 function clearWorkspace() {
+  dismissToast();
   clearTimeout(timer); conflict=false;
   state.dirty = false;
   state.teams = [];
