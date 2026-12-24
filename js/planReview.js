@@ -8,6 +8,7 @@ import {
   requiredKeeper,
   flexibleSecondaryCap,
 } from "./optimizer.js";
+import { role } from "./formations.js";
 import { minuteReview, fmtMin, signedMin } from "./minuteReview.js";
 const EPS = 0.001;
 const roleAt = (s, row, i) => s.roles[row.indexOf(i)] || 0;
@@ -37,7 +38,7 @@ function trialReason(m, i, p, used) {
     return "The secondary/development shift limit is zero.";
   if (!flexibleSecondaryCap(c) && used >= c.cap)
     return "The secondary/development allowance is already used in this plan. A different assignment would be needed.";
-  return "The exact cause is not established. Other assignments, mandatory rules or competing goals may limit this opportunity.";
+  return "No specific reason identified.";
 }
 function suggestion(issue) {
   const key = issue.key;
@@ -63,12 +64,9 @@ export function review(m, rows) {
   const hard = hardIssues(m, rows);
   const rotation = [],
     positions = [],
-    secondary = [],
     totals = [];
   let devGoals = 0,
-    devMet = 0,
-    primaryGoals = 0,
-    primaryMet = 0;
+    devMet = 0;
   for (const [t, s] of S.entries()) {
     if (!t) continue;
     const row = rows[t],
@@ -108,8 +106,6 @@ export function review(m, rows) {
   }
   for (const [i, p] of P.entries()) {
     let min = 0,
-      primary = 0,
-      field = 0,
       trials = 0,
       alts = 0,
       on = 0,
@@ -122,8 +118,6 @@ export function review(m, rows) {
         k = kind(p, r),
         d = s.end - s.start;
       if (r) min += d;
-      if (r && r !== 1) field += d;
-      if (k === "primary") primary += d;
       if (k === "trial") trials++;
       if (k === "secondary") alts++;
       if (r) {
@@ -140,64 +134,14 @@ export function review(m, rows) {
     const available = S.some((_, t) => !p.absent?.[t]);
     if (p.dev && available) {
       devGoals++;
-      if (trials === 1) devMet++;
+      if (trials >= 1) devMet++;
       if (!trials)
         positions.push({
           i,
-          title: p.name + " · development #" + p.dev,
-          detail: "0 / 1 shift. " + trialReason(m, i, p, alts + trials),
+          title: p.name,
+          position: "#" + p.dev + " " + role(p.dev),
+          detail: trialReason(m, i, p, alts + trials),
         });
-    }
-    if (c.favorPrimary !== false && field && c.primary > 0) {
-      primaryGoals++;
-      const percent = (primary * 100) / field;
-      if (percent + EPS >= c.primary) primaryMet++;
-      else
-        positions.push({
-          i,
-          title: p.name + " · primary position",
-          detail:
-            Math.round(percent) +
-            "% of outfield time vs " +
-            c.primary +
-            "% goal. Keeper minutes are excluded. Exact cause not established. Consider more shifts in the primary role or review the goal.",
-        });
-    }
-    if (flexibleSecondaryCap(c) && alts + trials > c.cap)
-      positions.push({
-        i,
-        title: p.name + " · secondary/development limit",
-        detail:
-          plural(alts + trials, "shift") +
-          " used vs goal " +
-          c.cap +
-          ". This mode treats the limit as a preference.",
-      });
-    const secondaryRoles = [...new Set(S.flatMap((s) => s.roles))].filter(
-      (r) => kind(p, r) === "secondary",
-    );
-    const configured = [p.alt, p.alt2].filter(
-      (r) => r && kind(p, r) === "secondary",
-    );
-    if (available && configured.length && !alts) {
-      const cause = !secondaryRoles.length
-        ? "Those positions are not in this formation."
-        : !flexibleSecondaryCap(c) && c.cap === 0
-          ? "The secondary/development limit is zero."
-          : !flexibleSecondaryCap(c) && trials >= c.cap
-            ? "The combined allowance is used by development shifts."
-            : "No minimum is required; the precise reason for the allocation is not established.";
-      secondary.push({
-        i,
-        title: p.name,
-        detail:
-          "No secondary shifts at " +
-          (secondaryRoles.length ? secondaryRoles : configured)
-            .map((r) => "#" + r)
-            .join(" / ") +
-          ". " +
-          cause,
-      });
     }
     if (maxOn > c.run)
       rotation.push({
@@ -227,11 +171,8 @@ export function review(m, rows) {
     minutes,
     positions,
     rotation,
-    secondary,
     devGoals,
     devMet,
-    primaryGoals,
-    primaryMet,
   };
 }
 
@@ -241,11 +182,8 @@ export function renderReview(m, report, esc, clock) {
     minutes,
     positions,
     rotation,
-    secondary,
     devGoals,
     devMet,
-    primaryGoals,
-    primaryMet,
   } = report;
   const {
     comparison,
@@ -448,29 +386,14 @@ export function renderReview(m, report, esc, clock) {
   if (misses.length)
     minuteBody +=
       '<p class="pr-muted">Targets are planning goals, not hard limits. Review approved positions, fixed shifts and the target budget before rebuilding.</p>';
-  const positionBody =
-    (positions.length
-      ? positions.map((p) => card(p.title, p.detail)).join("")
-      : '<p class="pr-ok">✓ No missed primary or development goals.</p>') +
-    '<p class="pr-muted">Primary: ' +
-    primaryMet +
-    " / " +
-    primaryGoals +
-    " applicable goals · Development: " +
-    devMet +
-    " / " +
-    devGoals +
-    " goals (one shift each).</p>" +
-    (secondary.length
-      ? '<details class="pr-secondary"><summary>' +
-        plural(secondary.length, "player") +
-        ' without secondary exposure</summary><p class="pr-muted">Secondary positions are permitted, not guaranteed. No minimum is currently required. Development counts toward the combined limit.</p>' +
-        secondary.map((p) => card(p.title, p.detail)).join("") +
-        "</details>"
-      : "") +
-    (m.liveCredit
-      ? '<p class="pr-muted">Position and rotation details describe shift assignments, not recorded role minutes.</p>'
-      : "");
+  const positionBody = !devGoals
+    ? '<p class="pr-muted">No development goals set.</p>'
+    : '<div class="pr-dev-progress"><strong class="good">' + devMet + ' / ' + devGoals + '</strong><span>Development goals achieved</span></div>' +
+      '<div class="pr-dev-track" role="progressbar" aria-label="Development goals achieved" aria-valuemin="0" aria-valuemax="' + devGoals + '" aria-valuenow="' + devMet + '"><span style="width:' + (100 * devMet / devGoals) + '%"></span></div>' +
+      (positions.length ? '<strong>Missed opportunities</strong>' + positions.map((p) =>
+        '<div class="pr-dev-row"><div><strong>' + esc(p.title) + '</strong><p>' + esc(p.position) + '</p><p>' + esc(p.detail) + '</p></div><span class="warn">0 / 1 shifts</span></div>'
+      ).join("") : '<p class="pr-ok">Every player with a development goal received their requested opportunity.</p>') +
+      (m.liveCredit ? '<p class="pr-muted">Development goals reflect shift assignments, not recorded role minutes.</p>' : '');
   const rotationBody = rotation.length
     ? rotation.map((p) => card(p.title, p.detail, jump(p.i, p.t))).join("")
     : '<p class="pr-ok">✓ No rotation preference exceptions.</p>';
@@ -544,13 +467,9 @@ export function renderReview(m, report, esc, clock) {
     ) +
     section(
       "review-positions",
-      "Position & development goals",
-      positions.length
-        ? plural(positions.length, "exception")
-        : secondary.length
-          ? "Goals met · " + secondary.length + " no secondary"
-          : "Met",
-      positions.length ? "warn" : "good",
+      "Development goals",
+      !devGoals ? "None set" : positions.length ? positions.length + " missed" : devMet + " / " + devGoals + " achieved",
+      !devGoals ? "neutral" : positions.length ? "warn" : "good",
       positionBody,
     ) +
     section(
