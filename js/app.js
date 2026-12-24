@@ -488,7 +488,7 @@ const actions = {
     window.scrollTo(0, 0);
   },
   newTeam: () => roster(true),
-  roster: () => roster(),
+  roster: () => state.game ? roster() : selectTeamView("rosterView"),
   removeGame,
   removeListedGame,
   teams: () => {

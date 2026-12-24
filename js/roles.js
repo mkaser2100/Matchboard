@@ -16,143 +16,48 @@ export function snapshot(g) {
   }
   g.roleSnapshot = true;
 }
+const keys = ["main", "alt", "alt2", "dev"];
+const normalize = name => name.trim().toLowerCase();
+const short = {1:"GK",2:"LW",3:"RW",4:"LCB",5:"RCB",6:"CDM",7:"RW",8:"CM",9:"ST",10:"CAM",11:"LW"};
+function freezeGames(t) {
+  for (const g of t.games) if (!g.roleSnapshot) snapshot(g);
+}
 export function renderRoster() {
-  const t = state.team,
-    n = formats.get(t) || state.game?.n || t.games[0]?.n || 9;
-  const labels = ["Primary", "Secondary 1", "Secondary 2", "★ Development"],
-    keys = ["main", "alt", "alt2", "dev"];
-  const nums = [
-    ...new Set(systems[n].flatMap((f) => positions(f).map((p) => p.number))),
-  ].sort((a, b) => a - b);
-  const label = (r) => "#" + r + " " + role(r, systems[n][0]);
-  const chip = (text, color) =>
-    '<span style="background:' +
-    color +
-    ';color:#112237;padding:4px 7px;border-radius:6px;font-size:12px">' +
-    esc(text) +
-    "</span>";
-  main.innerHTML =
-    '<section class="team-roster-page"><div class="team-section-heading"><h2>Roster · ' +
-    t.roster.length +
-    "</h2><div class=row>" +
-    (state.game ? "<button data-action=resumeGame>Back to game</button>" : "") +
-    "<button data-action=roster>Edit roster</button></div></div><div class=row><label>Defaults for<select id=roleFormat>" +
-    [5, 7, 9, 11]
-      .map(
-        (v) =>
-          '<option value="' +
-          v +
-          '" ' +
-          (v === n ? "selected" : "") +
-          ">" +
-          v +
-          "v" +
-          v +
-          "</option>",
-      )
-      .join("") +
-    "</select></label>" +
-    chip("Primary", "#62e1bd") +
-    chip("Secondary", "#a6d9f6") +
-    chip("★ Development", "#e1c6f9") +
-    chip("GK", "#ffe29a") +
-    "</div><div class=roster-list>" +
-    t.roster
-      .map((name, i) => {
-        const p = t.profiles?.[n + ":" + name] || {};
-        return (
-          "<div class=roster-row><div><strong>" +
-          esc(name) +
-          "</strong><div class=row>" +
-          keys
-            .map((k, j) =>
-              p[k]
-                ? chip(
-                    (j === 3 ? "★ " : "") + label(p[k]),
-                    ["#62e1bd", "#a6d9f6", "#a6d9f6", "#e1c6f9"][j],
-                  )
-                : "",
-            )
-            .join("") +
-          (p.gk ? chip("GK", "#ffe29a") : "") +
-          (!p.main ? "<small>Primary not set</small>" : "") +
-          '</div></div><button data-editrole="' +
-          i +
-          '">Edit</button></div>'
-        );
-      })
-      .join("") +
-    "</div></section>";
-  main.querySelector("#roleFormat").onchange = (e) => {
-    formats.set(t, +e.target.value);
-    renderRoster();
-  };
-  main.querySelectorAll("[data-editrole]").forEach(
-    (b) =>
-      (b.onclick = () => {
-        const name = t.roster[b.dataset.editrole],
-          key = n + ":" + name,
-          p = t.profiles?.[key] || {};
-        popup(
-          esc(name) + " · " + n + "v" + n,
-          keys
-            .map(
-              (k, j) =>
-                "<label>" +
-                labels[j] +
-                '<select name="' +
-                k +
-                '"><option value="0">Not set</option>' +
-                [...new Set([...nums, p[k]])]
-                  .filter((r) => r && (!j || r !== 1))
-                  .map(
-                    (r) =>
-                      '<option value="' +
-                      Number(r) +
-                      '" ' +
-                      (p[k] === r ? "selected" : "") +
-                      ">" +
-                      esc(label(r)) +
-                      "</option>",
-                  )
-                  .join("") +
-                "</select></label>",
-            )
-            .join("") +
-            "<label><input type=checkbox name=gk " +
-            (p.gk ? "checked" : "") +
-            "> Eligible to play goalkeeper</label><p>Only new " +
-            n +
-            "v" +
-            n +
-            " games use these defaults.</p>",
-          "Save positions",
-          (d) => {
-            const vals = keys.map((k) => +d[k]).filter(Boolean);
-            if (
-              new Set(vals).size !== vals.length ||
-              (+d.dev &&
-                [
-                  [2, 3],
-                  [4, 5],
-                ].some(
-                  (pair) => pair.includes(+d.dev) && pair.includes(+d.main),
-                ))
-            ) {
-              alert(
-                "Choose distinct roles. Development must differ from the primary position group.",
-              );
-              return false;
-            }
-            saveRoles(t, key, {
-              ...Object.fromEntries(keys.map((k) => [k, +d[k]])),
-              gk: !!d.gk || +d.main === 1,
-            });
-            change(false);
-          },
-        );
-      }),
-  );
+  const t = state.team, n = formats.get(t) || state.game?.n || t.games[0]?.n || 9;
+  const chip = (v, type) => v ? `<span class="rp-chip ${type}" title="${esc(role(v,systems[n][0]))}">#${v} ${esc(short[v] || role(v,systems[n][0]))}</span>` : "";
+  main.innerHTML = `<section class="rp"><div class="rp-heading"><div><h2>Team Roster</h2><small>${t.roster.length} players</small></div><button class="primary" id="rpAdd">+ Add player</button></div>
+  <div class="rp-tools"><select id="roleFormat" aria-label="Game format">${[5,7,9,11].map(v=>`<option value="${v}" ${v===n?"selected":""}>${v}v${v} Soccer</option>`).join("")}</select><button id="rpPaste">Paste list</button></div>
+  <div class="rp-list">${[...t.roster].sort((a,b)=>a.localeCompare(b,undefined,{sensitivity:"base"})).map(name=>{const p=t.profiles?.[n+":"+name]||{};return `<button class="rp-player" data-player="${esc(name)}" aria-label="Edit ${esc(name)}"><span class="rp-number">${esc(t.jerseyNumbers?.[name] ?? "—")}</span><span class="rp-info"><strong>${esc(name)}</strong><span class="rp-chips">${chip(p.main,"primary-role")}${chip(p.alt,"secondary-role")}${chip(p.alt2,"secondary-role")}${chip(p.dev,"development-role")}${p.gk||p.main===1?'<span class="rp-chip keeper-role">GK eligible</span>':""}${!p.main?'<small>Primary not set</small>':""}</span></span><span aria-hidden="true" class="rp-chevron">›</span></button>`;}).join("") || '<p class="rp-empty">Add your first player to get started.</p>'}</div>
+  <div class="rp-legend"><span class="primary-role">● Primary</span><span class="secondary-role">● Secondary</span><span class="development-role">● Development</span></div><p><small>Player defaults apply to new games. Existing games retain their saved lineups and roles.</small></p><div class="row"><button id="rpTeam">Edit team name</button>${state.game?'<button data-action="resumeGame">Back to game</button>':""}</div></section>`;
+  main.querySelector("#roleFormat").onchange=e=>{formats.set(t,+e.target.value);renderRoster();};
+  main.querySelector("#rpAdd").onclick=()=>editPlayer(t,n);
+  main.querySelectorAll("[data-player]").forEach(b=>b.onclick=()=>editPlayer(t,n,b.dataset.player));
+  main.querySelector("#rpPaste").onclick=()=>popup("Paste player list",'<label>One player name per line<textarea name="names" rows="6" required></textarea></label>',"Add players",d=>{const seen=new Set(t.roster.map(normalize));const added=d.names.split(/\r?\n/).map(x=>x.trim()).filter(x=>{if(!x||seen.has(normalize(x)))return false;seen.add(normalize(x));return true;});if(added.some(x=>x.length>80)){alert("Player names must be 80 characters or fewer.");return false;}if(added.length){t.roster.push(...added);change(false);}});
+  main.querySelector("#rpTeam").onclick=()=>popup("Edit team name",`<label>Team name<input name="name" required maxlength="80" value="${esc(t.name)}"></label>`,"Save team name",d=>{if(!d.name.trim())return false;t.name=d.name.trim();change(false);});
+}
+function editPlayer(t,n,original) {
+  const p=t.profiles?.[n+":"+original]||{}, nums=[...new Set(systems[n].flatMap(f=>positions(f).map(x=>x.number)))].sort((a,b)=>a-b);
+  const groups=[["Goalkeeper",[1]],["Defense",[4,5,...(n===11?[2,3]:[])]],["Midfield",[6,8,10,...(n!==11?[2,3]:[])]],["Attack",[7,9,11]]];
+  const field=(k,title,help)=>`<label class="rp-field ${k}"><strong>${title}</strong><small>${help}</small><select name="${k}"><option value="0">Not assigned</option>${groups.map(([g,rs])=>{const options=rs.filter(v=>(nums.includes(v)||p[k]===v)&&(k==="main"||v!==1)).map(v=>`<option value="${v}" ${p[k]===v?"selected":""}>${esc("#"+v+" "+role(v,systems[n][0]))}</option>`).join("");return options?`<optgroup label="${g}">${options}</optgroup>`:"";}).join("")}</select></label>`;
+  popup(original?"Edit player":"Add player",`<div class="rp-editor"><div class="rp-fields"><label>Player name<input name="name" required maxlength="80" value="${esc(original||"")}"></label><label>Jersey #<input name="number" type="number" min="0" max="99" step="1" value="${esc(t.jerseyNumbers?.[original]??"")}"></label></div>${field("main","Primary position","Where the player is strongest.")}${field("alt","Secondary position","Another position the player can comfortably play.")}<div id="rpSecond" ${p.alt2?"":"hidden"}>${field("alt2","Second secondary position","Optional.")}<button type="button" id="rpRemoveSecond">Remove secondary position</button></div><button type="button" id="rpAddSecond" ${p.alt2?"hidden":""}>+ Add secondary position</button>${field("dev","Development position","A position the player is learning.")}<label class="rp-keeper"><span><strong>Goalkeeper eligible</strong><small>Include in goalkeeper rotations.</small></span><input type="checkbox" name="gk" ${p.gk||p.main===1?"checked":""}></label><p id="rpError" role="alert"></p></div>`,"Save player",d=>{
+    const name=d.name.trim(), next=Object.fromEntries(keys.map(k=>[k,+d[k]])), vals=Object.values(next).filter(Boolean);
+    const error=msg=>{document.querySelector("#rpError").textContent=msg;return false;};
+    if(!name)return error("Enter a player name.");
+    if(t.roster.some(x=>x!==original&&normalize(x)===normalize(name)))return error("A player with that name already exists.");
+    if(new Set(vals).size!==vals.length|| (next.dev&&[[2,3],[4,5]].some(pair=>pair.includes(next.dev)&&pair.includes(next.main))))return error("Choose distinct roles and a different development position group.");
+    freezeGames(t);t.profiles??={};t.jerseyNumbers??={};
+    if(original!==undefined&&original!==name){for(const f of [5,7,9,11]){const old=f+":"+original;if(Object.hasOwn(t.profiles,old)){t.profiles[f+":"+name]=t.profiles[old];delete t.profiles[old];}}delete t.jerseyNumbers[original];t.roster[t.roster.indexOf(original)]=name;}else if(original===undefined)t.roster.push(name);
+    t.profiles[n+":"+name]={...p,...next,gk:!!d.gk||next.main===1};
+    if(d.number!=="")Object.defineProperty(t.jerseyNumbers,name,{value:d.number,writable:true,enumerable:true,configurable:true});else delete t.jerseyNumbers[name];change(false);
+  });
+  const dialog=document.querySelector("dialog"), form=dialog.querySelector("form"), editor=form.querySelector(".rp-editor"), save=form.querySelector("button.primary");
+  const removeSecond=()=>{form.elements.alt2.value="0";editor.querySelector("#rpSecond").hidden=true;editor.querySelector("#rpAddSecond").hidden=false;};
+  editor.querySelector("#rpRemoveSecond").onclick=removeSecond;
+  editor.querySelector("#rpAddSecond").onclick=()=>{editor.querySelector("#rpSecond").hidden=false;editor.querySelector("#rpAddSecond").hidden=true;form.elements.alt2.focus();};
+  const sync=()=>{const mainRole=+form.elements.main.value;form.elements.gk.disabled=mainRole===1;if(mainRole===1)form.elements.gk.checked=true;for(const k of keys){const selected=+form.elements[k].value;for(const opt of form.elements[k].options){const v=+opt.value;opt.disabled=!!v&&v!==selected&&keys.some(other=>other!==k&&+form.elements[other].value===v);}}};
+  form.addEventListener("change",sync);editor.querySelector("#rpRemoveSecond").addEventListener("click",sync);sync();
+  if(original!==undefined){const remove=document.createElement("button");remove.type="button";remove.className="rp-remove";remove.textContent="Remove from team";remove.onclick=()=>{if(!confirm(`Remove ${original} from the team? Saved games stay unchanged.`))return;freezeGames(t);t.roster=t.roster.filter(x=>x!==original);for(const f of [5,7,9,11])if(t.profiles)delete t.profiles[f+":"+original];if(t.jerseyNumbers)delete t.jerseyNumbers[original];dialog.close();change(false);};save.after(remove);}
+  form.elements.name.focus();
 }
 export function saveRoles(t, key, p) {
   for (const g of t.games)
