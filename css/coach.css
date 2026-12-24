@@ -684,3 +684,13 @@ body.light .ng-form .ng-edit { color: #08765e; }
   .pr-item:has(> .pr-jump) > p { grid-column:1; grid-row:2; }
   .pr-item:has(> .pr-jump) > .pr-jump { grid-column:2; grid-row:1 / span 2; margin:0; }
 }
+
+/* Development review: only missed opportunities. */
+.pr-dev-progress { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.pr-dev-progress strong { font-size:24px; }
+.pr-dev-progress span { color:var(--muted); }
+.pr-dev-track { height:8px; border-radius:8px; background:var(--bg); overflow:hidden; margin:2px 0 10px; }
+.pr-dev-track span { display:block; height:100%; background:var(--pr-good); border-radius:8px; }
+.pr-dev-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:12px; border-top:1px solid var(--edge); padding:10px 0; }
+.pr-dev-row p { color:var(--muted); margin:4px 0; font-size:13px; line-height:1.45; }
+.pr-dev-row > span { font-size:13px; font-weight:600; white-space:nowrap; }
