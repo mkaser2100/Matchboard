@@ -1,13 +1,24 @@
-# Matchboard account edition
+# Setup and deployment
 
-Extract this archive and upload index.html and the css, js and vendor folders together to the root of mkaser2100/Matchboard, replacing earlier versions. No npm install or SQL is required.
+## Existing deployment
+GitHub Pages serves https://mkaser2100.github.io/Matchboard/. Merge changed files into the repository root, preserving `js/`, `css/` and `vendor/`. Commit related changes together. Check Pages deployment status and reload the deployed application. Preserve relative paths and update module/worker cache versions when runtime changes require it. Documentation-only changes require no cache bump or SQL migration.
 
-In Supabase Authentication → URL Configuration → Redirect URLs, add https://mkaser2100.github.io/Matchboard/ if missing. Include the trailing slash. Keep existing URLs and the shared Site URL unchanged. For a different host, add its exact application URL instead. Open the site at that exact address.
+## Local development
+Run `python3 -m http.server 8000` and open http://localhost:8000/. Do not open index.html directly from disk. Use a separate Supabase project for integration tests; the checked-in configuration may point to production. Retain vendor licenses and compatible JS/WASM pairs.
 
-## First save
-Build a draft and click Save. Choose a unique ID and register with email and password, or sign in with an existing account on this Supabase project. An ID is claimed when a verified user finishes signing in. Keep the draft tab open during email verification. Return to that tab and sign in to complete the save. Wait for the saved indicator before closing. Future changes require clicking Save.
+## Backend requirements
+The existing app uses Supabase Auth and `matchboard_accounts`, with an owner-restricted workspace containing teams, a unique user ID and revision metadata. Inspect `js/supabase.js` for the exact query contract before changing schema. This repository does not provide a verified fresh-install migration; obtain the deployed schema, constraints, grants and policies from the project administrator before provisioning another environment.
 
-## Returning users
-Select Load saved teams. Sign in with email and password. The public ID alone cannot open a roster. Use Forgot password to request a reset link. Remember me persists the session across browser restarts. On shared devices leave it unchecked and explicitly sign out.
+- Enable the email/password flow used by the app; configure email confirmation and password recovery as appropriate.
+- Add the exact application URL (including trailing slash for Pages) to Auth redirect URLs. Do not overwrite unrelated shared project settings.
+- Use only a browser-safe publishable/anon key. Never embed service-role credentials.
+- Enable RLS and verify that authenticated owners can access only their own workspace; verify anonymous and cross-account access is denied. Test revision conflicts and unique IDs.
+- Verify email delivery and redirect behavior in the deployed environment.
 
-The app uses the project's existing Supabase Auth users and an owner-restricted matchboard_accounts table. Guest drafts stay in memory until saved. No password is stored in Matchboard tables. The old guest endpoint was disabled when empty. The bundled Supabase browser client and its license are in vendor.
+## Accounts and saving
+Guests can work locally; browser storage is not a backup. Sign in/register to sync, using the unique ID and email/password flow. Complete email confirmation if required. Remember me opts into persistent authentication; otherwise session storage is used. Sign out on shared devices and avoid concurrent edits across devices. Local draft data can persist independently of session lifetime; use a trusted device.
+
+Changes checkpoint locally and cloud saves are queued when signed in and online. Wait for successful synchronization. Offline or conflict status means cloud persistence is not confirmed. Preserve local edits before troubleshooting; do not clear browser storage blindly.
+
+## Troubleshooting
+Blank page: inspect console/network for missing modules, stale cache or worker assets. Auth errors: check redirect URL and provider settings. Sync errors: check network, account, RLS and revision conflicts. Optimizer errors: check worker/WASM delivery and input feasibility. See [Testing](TESTING.md).
