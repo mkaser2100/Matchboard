@@ -106,7 +106,7 @@ body.light .mb-undo-toast{--toast-accent:#006952}
 <script type="module">
 import('./js/app.js').then(function () {
   if (document.getElementById('startup-message')) window.matchboardStartupError(new Error('Homepage did not render.'));
-  import('./js/matchView.js?v=availability1').then(m => m.installMatchView()).catch(e => console.error('Match view enhancement:', e));
+  import('./js/matchView.js?v=collapsed-shifts1').then(m => m.installMatchView()).catch(e => console.error('Match view enhancement:', e));
 }).catch(window.matchboardStartupError);
 </script>
 <script nomodule>window.matchboardStartupError(new Error('This browser does not support JavaScript modules.'));</script>
