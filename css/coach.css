@@ -701,3 +701,74 @@ main nav[aria-label="Shifts"] { align-items: stretch; }
 main nav[aria-label="Shifts"] > div { flex: 1 0 auto; display: flex; flex-wrap: wrap; gap: 6px; }
 main nav[aria-label="Shifts"] > div > small { flex: 0 0 100%; margin-bottom: 0; }
 main nav[aria-label="Shifts"] > div > button { flex: 1 0 auto; margin-right: 0; }
+
+
+/* Rotation planner: compact warning banner, using the existing destructive red. */
+#profiles #problem:not(:empty) {
+  bottom: 82px;
+  --planner-alert-red: #e66b66;
+  --planner-alert-text: #ff969a;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 10px 12px;
+  background: #211b27;
+  color: var(--ink);
+  border: 1px solid var(--planner-alert-red);
+  border-radius: 10px;
+  font: inherit;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+#profiles #problem:not(:empty):not([data-planning])::before {
+  content: "";
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  background: #e66b6626 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e66b66' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.3 3.9 2.6 17.5A2 2 0 0 0 4.3 20.5h15.4a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z'/%3E%3Cpath d='M12 9v4.5M12 17h.01'/%3E%3C/svg%3E") center / 24px 24px no-repeat;
+  border-radius: 8px;
+}
+#profiles #problem .planner-warning-message {
+  flex: 1 1 200px;
+  min-width: 0;
+  border-left: 1px solid #e66b6660;
+  padding-left: 14px;
+}
+#profiles #problem button {
+  flex: 0 0 auto;
+  margin-left: auto;
+  max-width: 100%;
+  min-height: 44px;
+  background: transparent;
+  color: var(--planner-alert-text);
+  border: 1px solid var(--planner-alert-red);
+  font-weight: 650;
+  white-space: normal;
+}
+#profiles #problem button:hover {
+  background: #e66b6620;
+}
+#profiles #problem button:focus-visible {
+  outline: 2px solid var(--planner-alert-text);
+  outline-offset: 2px;
+}
+body.light #profiles #problem:not(:empty):not([data-planning]) {
+  --planner-alert-text: #922d31;
+  background: #fff3f1;
+}
+#profiles #problem[data-planning]:not(:empty) {
+  background: var(--panel);
+  color: var(--muted);
+  border-color: var(--edge);
+}
+@media (max-width: 600px) {
+  #profiles #problem .planner-warning-message {
+    flex-basis: calc(100% - 54px);
+  }
+  #profiles #problem button {
+    flex: 1 1 100%;
+  }
+}
