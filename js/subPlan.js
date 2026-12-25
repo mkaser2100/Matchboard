@@ -42,16 +42,21 @@ function generate(m) {
   const error = (msg) => {
     worker?.terminate();
     worker = null;
-    box.textContent = msg;
+    delete box.dataset.planning;
+    box.setAttribute("role", "alert");
+    const message = document.createElement("span");
+    message.className = "planner-warning-message";
+    message.textContent = msg;
+    box.replaceChildren(message);
     // Offer manual editing only when it helps recover from a failed plan.
     const inspect = document.createElement("button");
     inspect.type = "button";
-    inspect.textContent = "Review shifts and locks";
+    inspect.textContent = "Review shifts and locks →";
     inspect.onclick = () => {
       modal.close();
       screens.grid();
     };
-    box.append(document.createElement("br"), inspect);
+    box.append(inspect);
     $("#profiles")
       ?.querySelectorAll("input,select,button")
       .forEach((el) => (el.disabled = false));
@@ -75,6 +80,8 @@ function generate(m) {
     draft = { game, base, rows: data.rows, model: structuredClone(m) };
     showGrid();
   };
+  box.dataset.planning = "true";
+  box.setAttribute("role", "status");
   box.textContent = m.settings.from
     ? "Planning remaining shifts…"
     : "Planning all shifts…";
