@@ -95,10 +95,54 @@ function openHistoryGame(i) {
   }
   window.scrollTo(0, 0);
 }
+const teamTrashIcon = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg>';
+let teamDeleteNotice;
+function deleteTeam() {
+  const team = state.team;
+  if (!team || state.busy || modal.open || !state.teams.includes(team)) return;
+  const account = state.username;
+  const count = (n, singular, plural) => `${n} ${n === 1 ? singular : plural}`;
+  const oldLabel = modal.getAttribute("aria-labelledby");
+  modal.innerHTML = `<div class="delete-confirm team-delete-confirm">
+    <div class="delete-heading"><span class="delete-icon">${teamTrashIcon}</span><h2 id="delete-team-title">Delete team</h2><button type="button" id="deleteClose" aria-label="Close">×</button></div>
+    <p class="delete-question">Are you sure you want to delete this team?</p>
+    <div class="delete-details"><strong>${esc(team.name)}</strong><small>${count(team.roster.length, "player", "players")} · ${count(team.games.length, "saved game", "saved games")}</small></div>
+    <p class="delete-info">This will permanently delete the team, its roster, saved games, substitution plans and playing time history.</p>
+    <p class="team-delete-warning">This action cannot be undone.</p>
+    <div class="delete-actions"><button type="button" id="deleteCancel">Cancel</button><button type="button" id="deleteAccept">${teamTrashIcon} Delete team</button></div>
+  </div>`;
+  modal.setAttribute("aria-labelledby", "delete-team-title");
+  const cleanup = () => {
+    modal.removeEventListener("close", cleanup);
+    if (oldLabel === null) modal.removeAttribute("aria-labelledby");
+    else modal.setAttribute("aria-labelledby", oldLabel);
+  };
+  modal.addEventListener("close", cleanup);
+  modal.showModal();
+  const cancel = () => { cleanup(); modal.close(); };
+  modal.querySelector("#deleteClose").onclick = cancel;
+  modal.querySelector("#deleteCancel").onclick = cancel;
+  modal.querySelector("#deleteAccept").onclick = () => {
+    if (state.busy || state.team !== team || state.username !== account || !state.teams.includes(team)) { cancel(); return; }
+    cancel();
+    state.teams.splice(state.teams.indexOf(team), 1);
+    state.shiftIndex = 0;
+    screens.home();
+    change(false);
+    const feedback = $("#feedback");
+    const message = `${team.name} deleted.`;
+    clearTimeout(teamDeleteNotice);
+    feedback.textContent = message;
+    teamDeleteNotice = setTimeout(() => { if (feedback.textContent === message) feedback.textContent = ""; }, 5000);
+    window.scrollTo(0, 0);
+  };
+  modal.querySelector("#deleteCancel").focus();
+}
 function teamNavigation(tab) {
   $("#teamPicker").innerHTML = menu(esc(state.team.name), [
     ["teams", "Switch teams"],
     ["kit", "Customize jerseys"],
+    ["deleteTeam", "Delete team"],
   ]);
   return `<div class="team-tabs" role="navigation" aria-label="Team navigation">
       ${[
@@ -115,7 +159,7 @@ function teamNavigation(tab) {
 }
 function menu(title, items) {
   return `<details class="menu"><summary>${title}</summary><div>${items
-    .map(([action, text]) => `<button data-action="${action}">${text}</button>`)
+    .map(([action, text]) => `<button type="button" data-action="${action}">${action === "deleteTeam" ? `<span aria-hidden="true">${teamTrashIcon}</span> ` : ""}${text}</button>`)
     .join("")}</div></details>`;
 }
 function timeline(game) {
@@ -210,6 +254,7 @@ function gameMenu(i) {
   };
 }
 export function draw() {
+  if (!state.team) { screens.home(); return; }
   if (lastTeam !== state.team || lastGame !== state.game) {
     day = false;
     clearView(true);
@@ -428,6 +473,7 @@ Object.assign(screens, {
 connect();
 
 const actions = {
+  deleteTeam,
   editAvailability,
   gameMenu,
   kickoff: (i) => {
