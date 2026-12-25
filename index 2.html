@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Matchboard • Soccer planner</title>
+<link rel="stylesheet" href="./css/styles.css?v=minute-targets1" />
+<link rel="stylesheet" href="./css/matchView.css?v=coach23a" />
+<link rel="stylesheet" href="./css/playingTime.css?v=coach23a" />
+<link rel="stylesheet" href="./css/workspaceNav.css?v=kickoff23a" />
+<style>.att{display:grid;grid-template-columns:1fr 1.4fr 1.2fr;gap:6px;align-items:center;margin:7px 0}.att select{min-width:0;width:100%;padding:7px}.att [hidden]{display:none}@media(max-width:480px){.att{grid-template-columns:1fr 1.4fr}.att select:last-child{grid-column:2}}</style>
+<script type="importmap">
+{
+  "imports": {
+    "./js/planReview.js?v=1": "./js/planReview.js?v=keeper-kit1",
+    "./js/gameDay.js": "./js/gameDay.js?v=autosave-copy1",
+    "./js/schedule.js": "./js/schedule.js?v=kickoff23a",
+    "./js/playingTime.js": "./js/playingTime.js?v=availability1",
+    "./js/coaching.js": "./js/coaching.js?v=availability1",
+    "./js/app.js": "./js/app.js?v=auto-lineups1",
+    "./js/roles.js": "./js/roles.js?v=autosave1",
+    "./js/formations.js": "./js/formations.js?v=coach23a",
+    "./js/games.js": "./js/games.js?v=delete-dialog1",
+    "./js/jerseys.js": "./js/jerseys.js?v=coach23a",
+    "./js/lineup.js": "./js/lineup.js?v=availability1",
+    "./js/minuteReview.js": "./js/minuteReview.js?v=competitive-fix1",
+    "./js/optimizer.js": "./js/optimizer.js?v=keeper-kit1",
+    "./js/playerProfiles.js": "./js/playerProfiles.js?v=playing-time-labels1",
+    "./js/shared.js": "./js/shared.js?v=autosave1",
+    "./js/solveWorker.js": "./js/solveWorker.js?v=keeper-kit1",
+    "./js/subPlan.js": "./js/subPlan.js?v=planner-alert1",
+    "./js/substitutions.js": "./js/substitutions.js?v=coach23a",
+    "./js/supabase.js": "./js/supabase.js?v=autosave1",
+    "./js/teams.js": "./js/teams.js?v=autosave1",
+    "./js/app.js?v=smart1": "./js/app.js?v=auto-lineups1",
+    "./js/teams.js?v=bench2": "./js/teams.js?v=autosave1",
+    "./js/lineup.js?v=smart1": "./js/lineup.js?v=availability1",
+    "./js/games.js?v=smart1": "./js/games.js?v=delete-dialog1",
+    "./js/substitutions.js?v=smart1": "./js/substitutions.js?v=coach23a"
+  }
+}
+</script>
+<link rel="stylesheet" href="./css/coach.css?v=planner-alert1"><style>dialog:has(.rm){width:min(1100px,95vw);max-width:95vw} .rm-head{margin:20px 0 10px;flex-wrap:wrap}.rm-head h3{margin-right:auto;margin-bottom:0}.rm-scroll{overflow:auto;max-height:48dvh;border:1px solid var(--edge);border-radius:12px}.rm table{width:100%;border-collapse:collapse;min-width:760px}.rm th,.rm td{padding:10px 8px;text-align:left;border-bottom:1px solid var(--edge)}.rm th{position:sticky;top:0;background:var(--panel);z-index:1}.rm td input[type=number]{width:56px;padding:6px}.rm td button{padding:7px;min-width:36px}.rm-chip{display:inline-block;border-radius:8px;padding:5px 8px;margin:2px;color:#092032;font-size:12px;background:#a6d9f6}.rm-chip.primary-role{background:#62e1bd}.rm-chip.development-role{background:#e1c6f9}.rm-delete{color:#ef7777}.rm [hidden]{display:none!important}.rm #rmEdit,.rm #rmInput{padding:12px;border:1px solid var(--edge);border-radius:10px;margin:10px 0}dialog:has(.rm) form>button.primary{display:block;margin-left:auto}</style><link rel="stylesheet" href="./css/roster.css?v=roster-page2"><style>
+.mb-undo-toast{position:fixed;z-index:1000;right:24px;bottom:calc(24px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100vw - 32px);padding:12px 14px 15px;background:var(--panel);color:var(--ink);border:1px solid var(--edge);border-radius:14px;box-shadow:0 8px 28px #0004;overflow:hidden;--toast-accent:var(--mint)}
+body.light .mb-undo-toast{--toast-accent:#006952}
+.mb-toast-icon{color:var(--toast-accent);border:1.5px solid currentColor;border-radius:50%;width:22px;height:22px;display:grid;place-items:center;flex:none;font-weight:700}
+.mb-toast-message{min-width:0;overflow-wrap:anywhere;font-weight:500}
+.mb-undo-toast button{background:transparent;border:0;box-shadow:none;padding:8px;min-height:44px;flex:none;color:var(--toast-accent);font-weight:650}
+.mb-undo-toast button:hover{background:var(--bg)}
+.mb-undo-toast button:focus-visible{outline:2px solid var(--toast-accent);outline-offset:1px}
+.mb-undo-toast .mb-toast-close{color:var(--muted);font-size:22px;min-width:44px}
+.mb-toast-progress{position:absolute;bottom:0;left:0;width:100%;height:3px;background:var(--toast-accent);transform-origin:left;animation:mb-toast-countdown 10s linear forwards}
+.mb-undo-toast:hover .mb-toast-progress,.mb-undo-toast:focus-within .mb-toast-progress{animation-play-state:paused}
+@keyframes mb-toast-countdown{to{transform:scaleX(0)}}
+@media(max-width:600px){.mb-undo-toast{right:auto;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px))}}
+@media(prefers-reduced-motion:reduce){.mb-toast-progress{animation:none}}
+
+.inline-plan > .health{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:0 0 8px;margin:0}
+.inline-plan .health > strong,.inline-plan .health > button{flex:none;white-space:nowrap}
+.inline-plan .health > span{font-size:13px}
+.inline-plan .health > .compact-plan-actions{float:none;margin:0 0 0 auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.inline-plan .health button{min-height:44px;padding:7px 10px;white-space:nowrap}
+@media(max-width:700px){.inline-plan .health > .compact-plan-actions{margin-left:0;width:100%}.inline-plan .health > span{flex-basis:100%}}
+</style><style>
+.delete-confirm{width:100%;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:8px;color:var(--ink);overflow-wrap:anywhere}.delete-confirm>*{min-width:0}.delete-confirm .delete-heading{padding-bottom:8px}.delete-confirm .delete-details,.delete-confirm .delete-info{padding:8px 12px}.delete-confirm .delete-edited{padding-top:6px;margin-top:2px}.delete-confirm .delete-icon{flex:none;width:36px;height:36px}.delete-confirm .delete-heading button{flex:none;min-height:40px}.delete-confirm .delete-actions{grid-template-columns:repeat(2,minmax(0,1fr))}.delete-confirm .delete-actions button{min-width:0;padding:8px 6px}.delete-confirm .delete-actions svg{flex:none} @media(max-width:360px){.delete-confirm .delete-actions #deleteAccept svg{display:none}}
+.delete-heading{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--edge);padding-bottom:12px}.delete-heading h2{margin:0;flex:1}.delete-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:10px;color:#e66b66;background:#e66b6620;border:1px solid #e66b6660}.delete-question{font-weight:600;margin:0}.delete-details,.delete-info{background:var(--bg);border:1px solid var(--edge);border-radius:10px;padding:12px;margin:0}.delete-details{display:grid;gap:5px}.delete-details small,.delete-info{color:var(--muted)}.delete-edited{border-top:1px solid var(--edge);padding-top:10px;margin-top:5px}.delete-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}.delete-actions button{min-height:44px}.delete-actions #deleteAccept{background:#e66b66;color:#080f1b;border-color:#e66b66;font-weight:700;display:flex;align-items:center;justify-content:center;gap:7px}.delete-actions #deleteAccept:hover{filter:brightness(1.08)}
+</style>
+</head>
+<body>
+<header class="workspace-header">
+  <div class="brand-bar">
+    <b class="logo"><i>///</i> MATCHBOARD</b>
+    <div id="teamPicker" class="team-title"></div>
+    <small id="status" role="status"></small>
+    <button id="save" hidden>Retry</button>
+    <details class="menu account-menu"><summary aria-label="Account" title="Account"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="9" r="3"/><path d="M5 19c1.5-3 4-4.5 7-4.5s5.5 1.5 7 4.5"/></svg></summary><div><span id="account"></span><button id="theme"></button><label class="density-label">Display density<select id="density"><option value="compact">Compact</option><option value="comfortable">Comfortable</option></select></label></div></details>
+  </div>
+</header>
+<div id="crumbs"></div>
+<div id="feedback" role="alert"></div>
+<main><p id="startup-message" role="status">Loading Matchboard…</p></main>
+<dialog></dialog>
+<script>
+(function () {
+  // Matchboard stores plain data; this fallback preserves arrays, objects and undefined.
+  if (typeof window.structuredClone !== 'function') {
+    window.structuredClone = function (value) {
+      var seen = new Map();
+      function clone(v) {
+        if (v === null || typeof v !== 'object') return v;
+        if (seen.has(v)) return seen.get(v);
+        if (v instanceof Date) return new Date(v.getTime());
+        var out = Array.isArray(v) ? new Array(v.length) : {};
+        seen.set(v, out);
+        Object.keys(v).forEach(function (k) {
+          Object.defineProperty(out, k, {value: clone(v[k]), enumerable: true, writable: true, configurable: true});
+        });
+        return out;
+      }
+      return clone(value);
+    };
+  }
+  window.matchboardStartupError = function (error) {
+    var message = document.getElementById('startup-message');
+    if (!message) return;
+    message.textContent = 'Matchboard could not start. Reload the page or check that all JavaScript files were deployed.';
+    message.setAttribute('role', 'alert');
+    document.getElementById('feedback').textContent = error && error.message ? error.message : 'Application startup failed.';
+    console.error('Matchboard startup:', error);
+  };
+  window.addEventListener('error', function (e) { if (e.error) window.matchboardStartupError(e.error); });
+  window.addEventListener('unhandledrejection', function (e) { window.matchboardStartupError(e.reason); });
+  setTimeout(function () {
+    if (document.getElementById('startup-message')) window.matchboardStartupError(new Error('Startup timed out.'));
+  }, 15000);
+})();
+</script>
+<script defer src="./vendor/supabase.js"></script>
+<script type="module">
+import('./js/app.js').then(function () {
+  if (document.getElementById('startup-message')) window.matchboardStartupError(new Error('Homepage did not render.'));
+  import('./js/matchView.js?v=collapsed-shifts1').then(m => m.installMatchView()).catch(e => console.error('Match view enhancement:', e));
+}).catch(window.matchboardStartupError);
+</script>
+<script nomodule>window.matchboardStartupError(new Error('This browser does not support JavaScript modules.'));</script>
+</body>
+</html>
