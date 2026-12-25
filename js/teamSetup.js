@@ -14,7 +14,7 @@ export function roster(fresh = false) {
   const key = player => `${format}:${player}`;
   const close = () => modal.close();
   function render(step, body, action) {
-    modal.innerHTML = `<form class="team-setup ${step === 2 ? 'team-setup-roles' : ''}" novalidate><div class="row"><h2>New team</h2><button type="button" id="tsClose" aria-label="Close">×</button></div><small>Step ${step} of 2 · ${step === 1 ? 'Team details' : 'Player positions'}</small>${body}<p id="tsError" role="alert"></p><div class="ts-actions"><button type="button" id="tsBack">${step === 1 ? 'Cancel' : '← Back'}</button><button class="primary" type="submit">${action}</button></div></form>`;
+    modal.innerHTML = `<form class="team-setup ${step === 2 ? 'team-setup-roles' : ''}" novalidate><div class="row"><h2>New team</h2><button type="button" id="tsClose" aria-label="Close">×</button></div><small>Step ${step} of 2 · ${step === 1 ? 'Team details' : 'Player positions & playing time'}</small>${body}<p id="tsError" role="alert"></p><div class="ts-actions"><button type="button" id="tsBack">${step === 1 ? 'Cancel' : '← Back'}</button><button class="primary" type="submit">${action}</button></div></form>`;
     modal.querySelector('#tsClose').onclick = close;
     modal.scrollTop = 0;
     if (!modal.open) modal.showModal();
@@ -40,12 +40,13 @@ export function roster(fresh = false) {
   }
   function roles() {
     const nums = [...new Set(systems[format].flatMap(f=>positions(f).map(p=>p.number)))].sort((a,b)=>a-b);
-    const form = render(2, `<h3>${esc(name)} · ${format}v${format}</h3><p>Assign a primary position to every player and mark at least one goalkeeper eligible. Secondary and development positions are optional.</p><div class="ts-scroll"><table><thead><tr><th>Player</th>${labels.map(l=>`<th>${l}</th>`).join('')}<th>GK eligible</th></tr></thead><tbody>${names.map((player,i)=>{const p=drafts.get(key(player))||{};return `<tr><th scope="row">${esc(player)}</th>${keys.map((k,j)=>`<td><select data-role="${k}" aria-label="${esc(player)} · ${labels[j]}"><option value="0">—</option>${nums.filter(n=>j===0||n!==1).map(n=>`<option value="${n}" ${p[k]===n?'selected':''}>${esc('#'+n+' '+role(n,systems[format][0]))}</option>`).join('')}</select></td>`).join('')}<td><input type="checkbox" aria-label="${esc(player)} · GK eligible" ${p.gk||p.main===1?'checked':''}></td></tr>`;}).join('')}</tbody></table></div><small>Positions are saved to the roster for this format and reused in future games.</small>`, 'Create team');
+    const form = render(2, `<h3>${esc(name)} · ${format}v${format}</h3><p>Assign a primary position to every player and mark at least one goalkeeper eligible. Secondary and development positions are optional.</p><div class="ts-scroll"><table><thead><tr><th>Player</th>${labels.map(l=>`<th>${l}</th>`).join('')}<th>GK eligible</th><th>Playing time</th></tr></thead><tbody>${names.map((player,i)=>{const p=drafts.get(key(player))||{};return `<tr><th scope="row">${esc(player)}</th>${keys.map((k,j)=>`<td><select data-role="${k}" aria-label="${esc(player)} · ${labels[j]}"><option value="0">—</option>${nums.filter(n=>j===0||n!==1).map(n=>`<option value="${n}" ${p[k]===n?'selected':''}>${esc('#'+n+' '+role(n,systems[format][0]))}</option>`).join('')}</select></td>`).join('')}<td><input type="checkbox" aria-label="${esc(player)} · GK eligible" ${p.gk||p.main===1?'checked':''}></td><td><select data-time-preference aria-label="${esc(player)} · Playing time preference">${[["more","More playing time"],["standard","Standard playing time"],["less","Less playing time"]].map(([v,l])=>`<option value="${v}" ${(p.timePreference||"standard")===v?"selected":""}>${l}</option>`).join('')}</select></td></tr>`;}).join('')}</tbody></table></div><small>Positions are saved to the roster for this format. Playing time preferences are used for suggested minutes in Balanced and Custom plans.</small>`, 'Create team');
     const rows = [...form.querySelectorAll('tbody tr')];
     function read() {
       return rows.map((row,i)=>{
-        const p=Object.fromEntries([...row.querySelectorAll('select')].map(s=>[s.dataset.role,+s.value]));
+        const p=Object.fromEntries([...row.querySelectorAll('select[data-role]')].map(s=>[s.dataset.role,+s.value]));
         p.gk=row.querySelector('input').checked||p.main===1;
+        p.timePreference=row.querySelector('[data-time-preference]').value;
         drafts.set(key(names[i]),p); return p;
       });
     }
@@ -64,7 +65,7 @@ export function roster(fresh = false) {
         if(new Set(vals).size!==vals.length || (p.dev&&[[2,3],[4,5]].some(pair=>pair.includes(p.dev)&&pair.includes(p.main)))) return fail(form,`Choose distinct positions and a different development position for ${names[i]}.`,field);
       }
       if (!profiles.some(p=>p.gk)) return fail(form,'Mark at least one player as goalkeeper eligible.',rows[0].querySelector('input'));
-      const team={name,roster:[...names],kit:{style:'Solid',base:'#224ca8',trim:'#ffffff',view:'Jersey'},games:[],revision:0,lastGameFormat:format,profiles:Object.fromEntries(names.map((player,i)=>[key(player),profiles[i]]))};
+      const team={name,roster:[...names],kit:{style:'Solid',base:'#224ca8',trim:'#ffffff',view:'Jersey'},games:[],revision:0,lastGameFormat:format,profiles:Object.fromEntries(names.map((player,i)=>[key(player),(({timePreference,...roles})=>roles)(profiles[i])])),timePreferences:Object.fromEntries(names.map((player,i)=>[player,profiles[i].timePreference]))};
       state.teams.push(team); state.team=team; state.game=null; state.shiftIndex=0;
       close(); change(false);
     };
