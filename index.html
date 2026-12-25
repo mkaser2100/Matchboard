@@ -20,7 +20,7 @@
     "./js/app.js": "./js/app.js?v=auto-lineups1",
     "./js/roles.js": "./js/roles.js?v=autosave1",
     "./js/formations.js": "./js/formations.js?v=coach23a",
-    "./js/games.js": "./js/games.js?v=newgame-compact1",
+    "./js/games.js": "./js/games.js?v=delete-dialog1",
     "./js/jerseys.js": "./js/jerseys.js?v=coach23a",
     "./js/lineup.js": "./js/lineup.js?v=availability1",
     "./js/minuteReview.js": "./js/minuteReview.js?v=competitive-fix1",
@@ -35,7 +35,7 @@
     "./js/app.js?v=smart1": "./js/app.js?v=auto-lineups1",
     "./js/teams.js?v=bench2": "./js/teams.js?v=autosave1",
     "./js/lineup.js?v=smart1": "./js/lineup.js?v=availability1",
-    "./js/games.js?v=smart1": "./js/games.js?v=newgame-compact1",
+    "./js/games.js?v=smart1": "./js/games.js?v=delete-dialog1",
     "./js/substitutions.js?v=smart1": "./js/substitutions.js?v=coach23a"
   }
 }
@@ -61,7 +61,11 @@ body.light .mb-undo-toast{--toast-accent:#006952}
 .inline-plan .health > .compact-plan-actions{float:none;margin:0 0 0 auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .inline-plan .health button{min-height:44px;padding:7px 10px;white-space:nowrap}
 @media(max-width:700px){.inline-plan .health > .compact-plan-actions{margin-left:0;width:100%}.inline-plan .health > span{flex-basis:100%}}
-</style></head>
+</style><style>
+.delete-confirm{width:min(460px,75vw);display:grid;gap:14px;color:var(--ink)}
+.delete-heading{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--edge);padding-bottom:12px}.delete-heading h2{margin:0;flex:1}.delete-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:10px;color:#e66b66;background:#e66b6620;border:1px solid #e66b6660}.delete-question{font-weight:600;margin:0}.delete-details,.delete-info{background:var(--bg);border:1px solid var(--edge);border-radius:10px;padding:12px;margin:0}.delete-details{display:grid;gap:5px}.delete-details small,.delete-info{color:var(--muted)}.delete-edited{border-top:1px solid var(--edge);padding-top:10px;margin-top:5px}.delete-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}.delete-actions button{min-height:44px}.delete-actions #deleteAccept{background:#e66b66;color:#080f1b;border-color:#e66b66;font-weight:700;display:flex;align-items:center;justify-content:center;gap:7px}.delete-actions #deleteAccept:hover{filter:brightness(1.08)}
+</style>
+</head>
 <body>
 <header class="workspace-header">
   <div class="brand-bar">
