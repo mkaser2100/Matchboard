@@ -339,29 +339,40 @@ export async function removeListedGame(index) {
   const game = state.team?.games[index];
   if (!game) return;
   const timestamp = formatGameTimestamp(game.updatedAt || game.createdAt);
-  const description =
-    scheduledDate(game) +
-    (game.opp ? " vs " + game.opp : "") +
-    " · " +
-    game.n +
-    "v" +
-    game.n +
-    " · " +
-    game.total +
-    " min" +
-    "\n" +
-    (timestamp
-      ? "Last edited " + timestamp
-      : "Saved list position " + (index + 1));
-  if (
-    !confirm(
-      "Delete this game and all its shifts?\n\n" +
-        description +
-        "\n\nThis change is saved automatically.",
-    )
-  )
-    return;
-  if (modal.open) modal.close();
+  // Replace the browser confirmation with the app's themed dialog.
+  const previous = modal.open ? modal.innerHTML : null;
+  const previousNodes = previous !== null ? [...modal.childNodes] : [];
+  const icon = '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg>';
+  modal.innerHTML = `<div class="delete-confirm" role="document">
+    <div class="delete-heading"><span class="delete-icon">${icon}</span><h2 id="delete-title">Delete game</h2><button type="button" id="deleteClose" aria-label="Close">×</button></div>
+    <p class="delete-question">Delete this game and all its shifts?</p>
+    <div class="delete-details"><strong>${esc(scheduledDate(game) + (game.opp ? " vs " + game.opp : ""))}</strong><small>${esc(game.n + "v" + game.n + " · " + game.total + " min")}</small>${timestamp ? `<small class="delete-edited">Last edited: ${esc(timestamp)}</small>` : ""}</div>
+    <p class="delete-info">This change is saved automatically.</p>
+    <div class="delete-actions"><button type="button" id="deleteCancel">Cancel</button><button type="button" id="deleteAccept">${icon} Delete game</button></div>
+  </div>`;
+  const oldLabel = modal.getAttribute("aria-labelledby");
+  modal.setAttribute("aria-labelledby", "delete-title");
+  if (!modal.open) modal.showModal();
+  const accepted = await new Promise(resolve => {
+    const finish = yes => {
+      modal.removeEventListener("cancel", cancel);
+      modal.removeEventListener("close", closed);
+      if (oldLabel === null) modal.removeAttribute("aria-labelledby");
+      else modal.setAttribute("aria-labelledby", oldLabel);
+      if (!yes && previous !== null && modal.open) modal.replaceChildren(...previousNodes);
+      else if (modal.open) modal.close();
+      resolve(yes);
+    };
+    const cancel = e => { e.preventDefault(); finish(false); };
+    const closed = () => finish(false);
+    modal.addEventListener("cancel", cancel);
+    modal.addEventListener("close", closed);
+    modal.querySelector("#deleteClose").onclick = () => finish(false);
+    modal.querySelector("#deleteCancel").onclick = () => finish(false);
+    modal.querySelector("#deleteAccept").onclick = () => finish(true);
+    modal.querySelector("#deleteCancel").focus();
+  });
+  if (!accepted || state.busy || state.team !== team) return;
   const actualIndex = team.games.indexOf(game);
   if(actualIndex<0)return;
   team.games.splice(actualIndex,1);
