@@ -1,6 +1,6 @@
 
 import loadHighs from "../vendor/highs.mjs";
-import { solve } from "./optimizer.js?v=keeper-kit1";
+import { solve } from "./optimizer.js?v=keeper-halftime2";
 self.onmessage = async ({ data }) => {
   try {
     const highs = await loadHighs({ print: () => {}, printErr: () => {} });
@@ -9,4 +9,3 @@ self.onmessage = async ({ data }) => {
     self.postMessage({ error: e.message || "Could not start the planner." });
   }
 };
-

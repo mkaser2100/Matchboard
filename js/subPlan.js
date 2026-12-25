@@ -62,7 +62,7 @@ function generate(m) {
       .forEach((el) => (el.disabled = false));
   };
   worker = new Worker(
-    new URL("./solveWorker.js?v=keeper-kit1", import.meta.url),
+    new URL("./solveWorker.js?v=keeper-halftime2", import.meta.url),
     {
       type: "module",
     },

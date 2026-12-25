@@ -36,23 +36,36 @@ export function minuteOffset(m, i) {
     (a, s) => a + (s.ids.includes(i) ? s.end - s.start : 0), 0);
   return (m.liveCredit[i] ?? prefix) - prefix;
 }
-const atHalftime = (c, s, total) => c.halves !== 1 && Math.abs(s.start - total / 2) < 1e-7;
+// Keep period and handoff comparisons consistent across planning and validation.
+// The tolerance handles harmless floating-point differences in saved timestamps.
+export const sameTime = (a, b) => Math.abs(a - b) <= 1e-7;
+const before = (a, b) => a < b && !sameTime(a, b);
+const atHalftime = (c, s, total) => c.halves !== 1 && sameTime(s.start, total / 2);
+const keeperKey = (c, s, total) =>
+  c.halves === 1 || before(s.start, total / 2) ? "firstGK" : "secondGK";
+export function isInsidePeriod(time, start, end) {
+  return before(start, time) && before(time, end);
+}
 export function keeperChangeAllowed(c, s, total) {
   if (c.keeper !== "Halves") return c.keeper === "Flexible";
-  const key = c.halves === 1 || s.start < total / 2 ? "firstGK" : "secondGK";
+  const key = keeperKey(c, s, total);
   return (
-    (c.halves !== 1 && s.start === total / 2) ||
-    (c[key + "Relief"] >= 0 && s.start === c[key + "At"])
+    atHalftime(c, s, total) ||
+    (c[key + "Relief"] >= 0 && sameTime(s.start, c[key + "At"]))
   );
 }
 export function requiredKeeper(c, s, total) {
   if (c.keeper === "Flexible") return -1;
   if (c.keeper === "Full game") return c.firstGK ?? -1;
-  const key = c.halves === 1 || s.start < total / 2 ? "firstGK" : "secondGK";
-  if (c[key + "Relief"] >= 0 && s.start >= c[key + "At"])
+  const key = keeperKey(c, s, total);
+  if (c[key + "Relief"] >= 0 && (s.start >= c[key + "At"] || sameTime(s.start, c[key + "At"])))
     return c[key + "Relief"];
   return c[key] ?? -1;
 }
+// Kit changes are only relevant when a keeper can actually change within a period.
+// At halftime the players can swap directly between goal and outfield.
+const kitHandoff = (c, s, total) =>
+  !atHalftime(c, s, total) && keeperChangeAllowed(c, s, total);
 // The four rotation preferences are stored on the game and remembered per team/format.
 export function rotationPreferences(c = {}) {
   return {
@@ -83,8 +96,8 @@ export function substitutionGoal(c, n, count) {
 export function halfShifts(shifts, total, halves = 2) {
   if (halves === 1) return [shifts.map((_, t) => t)];
   return [
-    shifts.flatMap((s, t) => (s.start < total / 2 && s.end > 0 ? [t] : [])),
-    shifts.flatMap((s, t) => (s.start < total && s.end > total / 2 ? [t] : [])),
+    shifts.flatMap((s, t) => (before(s.start, total / 2) && before(0, s.end) ? [t] : [])),
+    shifts.flatMap((s, t) => (before(s.start, total) && before(total / 2, s.end) ? [t] : [])),
   ];
 }
 const fixedShift = (c, s, t) =>
@@ -138,7 +151,7 @@ export function hardIssues(m, rows) {
           .map((i) => [i, t]),
       );
     }
-    if (t && !atHalftime(c, s, total)) {
+    if (t && kitHandoff(c, s, total)) {
       const outgoing = prev[S[t - 1].roles.indexOf(1)];
       if (outgoing !== keeper) {
         if (P[outgoing] && row.includes(outgoing))
@@ -353,7 +366,7 @@ export function solve(model, highs, diagnostic = false) {
   if (
     C.keeper === "Halves" &&
     C.halves !== 1 &&
-    S.some((s) => s.start < total / 2 && s.end > total / 2)
+    S.some((s) => before(s.start, total / 2) && before(total / 2, s.end))
   )
     fail(
       "A shift crosses halftime. Choose Flexible keepers or use shifts that end at halftime.",
@@ -364,9 +377,8 @@ export function solve(model, highs, diagnostic = false) {
       const at = C[key + "At"],
         start = key === "firstGK" ? 0 : total / 2;
       if (!(
-        at > start &&
-        at < start + total / (C.halves === 1 ? 1 : 2) &&
-        S.some((s) => s.start === at)
+        isInsidePeriod(at, start, start + total / (C.halves === 1 ? 1 : 2)) &&
+        S.some((s) => sameTime(s.start, at))
       ))
         fail("Choose a handoff shift within the half.");
       if (!(C[key] >= 0) || C[key] === C[key + "Relief"])
@@ -484,7 +496,7 @@ export function solve(model, highs, diagnostic = false) {
       const prev = S[t - 1];
       // A mid-half keeper transition requires a bench shift on the adjacent side.
       // Continuing in goal is allowed; only GK-to-outfield transitions are prohibited.
-      if (!atHalftime(C, s, total)) {
+      if (kitHandoff(C, s, total)) {
         rule([...keeperTerms(t-1,i), ...outfield(t,i)], "<=", 1);
         rule([...outfield(t-1,i), ...keeperTerms(t,i)], "<=", 1);
       }
@@ -717,8 +729,15 @@ export function solve(model, highs, diagnostic = false) {
           );
       }
     }
+    const hasMidHalfHandoff = S.some((s, t) => t > 0 && kitHandoff(C, s, total));
+    const keeperHint = hasMidHalfHandoff
+      ? "Mid-half goalkeeper changes require a bench shift before entering and after leaving goal. "
+      : C.keeper === "Halves" && C.halves !== 1
+        ? "Goalkeepers may switch directly at halftime without a bench shift. "
+        : "";
     fail(
-      "No legal plan. Mid-half goalkeeper changes require a bench shift before entering and after leaving goal. Check keeper coverage, locked shifts and each player’s approved positions. Try approving an additional role, increasing the secondary-shift limit, or adjusting the rotation rules.",
+      "No legal plan with these settings. " + keeperHint +
+      "Check keeper eligibility, approved outfield positions, locked shifts and the secondary-shift limit. Try approving another role or adjusting the rotation rules.",
     );
   }
   const rows = extract(result);
@@ -737,4 +756,3 @@ export function solve(model, highs, diagnostic = false) {
     );
   return rows;
 }
-

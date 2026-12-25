@@ -15,6 +15,8 @@ import {
   rotationPreferences,
   restLimit,
   halfShifts,
+  sameTime,
+  isInsidePeriod,
   suggestedMinutes,
 } from "./optimizer.js";
 export const defaults = {
@@ -171,14 +173,14 @@ export function profileForm(build) {
     const start = (h * total) / count,
       mid = start + total / (2 * count);
     const cuts = S.filter(
-      (s) => s.start > start && s.start < start + total / count,
+      (s) => isInsidePeriod(s.start, start, start + total / count),
     );
     const nearest = cuts.reduce(
       (a, b) =>
         !a || Math.abs(b.start - mid) < Math.abs(a.start - mid) ? b : a,
       null,
     );
-    const selected = cuts.find((s) => s.start === C[key + "At"]) || nearest;
+    const selected = cuts.find((s) => sameTime(s.start, C[key + "At"])) || nearest;
     return (
       '<div class="prefs" id="' +
       key +
@@ -425,7 +427,6 @@ export function profileForm(build) {
   keeperSection.append(form.querySelector('.prefs:has([aria-label="keeper"])'), keeperCards);
   for (const key of halves) keeperSection.append($("#" + key + "Group"));
   keeperSection.append($("#keeperHelp"));
-  $("#keeperHelp").textContent = "Goalkeeper minutes count toward total playing time.";
   const rules = section("3. Substitution preferences", "Choose how players take turns on and off the field.");
   const ruleBox = form.querySelector(".playing-rules");
   ruleBox.querySelector("h3").remove();
@@ -505,6 +506,13 @@ export function profileForm(build) {
     }
     for (const b of modeCards.children) b.setAttribute("aria-pressed", String(b.dataset.pick === val("mode")));
     for (const b of keeperCards.children) b.setAttribute("aria-pressed", String(b.dataset.pick === keeperMode));
+    $("#keeperHelp").textContent =
+      "Goalkeeper minutes count toward total playing time." +
+      (keeperMode === "Halves" && count === 2
+        ? " Halftime swaps do not require a bench shift."
+        : keeperMode === "Split" || keeperMode === "Flexible"
+          ? " Within a half, rest one shift before entering goal and one after leaving goal."
+          : "");
     const custom = val("mode") === "Custom";
     rolesPanel.querySelector("summary").textContent = "Review player positions (optional)";
     allocation.hidden = !custom;
@@ -788,4 +796,3 @@ export function profileForm(build) {
     submit(e.submitter?.value || "build");
   };
 }
-
