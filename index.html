@@ -17,7 +17,7 @@
     "./js/schedule.js": "./js/schedule.js?v=kickoff23a",
     "./js/playingTime.js": "./js/playingTime.js?v=availability1",
     "./js/coaching.js": "./js/coaching.js?v=availability1",
-    "./js/app.js": "./js/app.js?v=auto-lineups1",
+    "./js/app.js": "./js/app.js?v=delete-team1",
     "./js/roles.js": "./js/rosterFormat.js?v=onboarding1",
     "./js/formations.js": "./js/formations.js?v=coach23a",
     "./js/games.js": "./js/games.js?v=delete-dialog1",
@@ -32,7 +32,7 @@
     "./js/substitutions.js": "./js/substitutions.js?v=coach23a",
     "./js/supabase.js": "./js/supabase.js?v=autosave1",
     "./js/teams.js": "./js/teamSetup.js?v=onboarding2",
-    "./js/app.js?v=smart1": "./js/app.js?v=auto-lineups1",
+    "./js/app.js?v=smart1": "./js/app.js?v=delete-team1",
     "./js/teams.js?v=bench2": "./js/teamSetup.js?v=onboarding2",
     "./js/lineup.js?v=smart1": "./js/lineup.js?v=availability1",
     "./js/games.js?v=smart1": "./js/games.js?v=delete-dialog1",
@@ -66,6 +66,14 @@ body.light .mb-undo-toast{--toast-accent:#006952}
 .delete-heading{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--edge);padding-bottom:12px}.delete-heading h2{margin:0;flex:1}.delete-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:10px;color:#e66b66;background:#e66b6620;border:1px solid #e66b6660}.delete-question{font-weight:600;margin:0}.delete-details,.delete-info{background:var(--bg);border:1px solid var(--edge);border-radius:10px;padding:12px;margin:0}.delete-details{display:grid;gap:5px}.delete-details small,.delete-info{color:var(--muted)}.delete-edited{border-top:1px solid var(--edge);padding-top:10px;margin-top:5px}.delete-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}.delete-actions button{min-height:44px}.delete-actions #deleteAccept{background:#e66b66;color:#080f1b;border-color:#e66b66;font-weight:700;display:flex;align-items:center;justify-content:center;gap:7px}.delete-actions #deleteAccept:hover{filter:brightness(1.08)}
 </style>
 <link rel="stylesheet" href="./css/teamSetup.css?v=onboarding2">
+<style>
+#teamPicker button[data-action="deleteTeam"]{color:#e66b66;border-top:1px solid var(--edge);border-radius:0;display:flex;align-items:center;gap:8px;min-height:44px;margin-top:4px;padding-top:10px}
+#teamPicker button[data-action="deleteTeam"] span{display:flex;flex:none}
+.team-delete-confirm .team-delete-warning{color:#e66b66;font-weight:600;margin:0;font-size:.9em}
+dialog:has(.team-delete-confirm){box-sizing:border-box;width:min(460px,calc(100vw - 24px));max-width:calc(100vw - 24px);padding:14px;overflow-x:hidden}
+.team-delete-confirm,.team-delete-confirm *{box-sizing:border-box}
+.team-delete-confirm .delete-actions button{white-space:normal}
+</style>
 </head>
 <body>
 <header class="workspace-header">
