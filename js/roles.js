@@ -1,7 +1,19 @@
 import { state, esc, popup, main } from "./shared.js";
 import { systems, positions, role } from "./formations.js";
 import { change, undoable } from "./supabase.js";
-const formats = new WeakMap();
+const formats = [5, 7, 9, 11];
+
+// Older teams may have a preferred formation or player roles but no roster
+// format preference. Never infer this preference from the currently open game.
+function initialRosterFormat(t) {
+  if (formats.includes(Number(t.rosterFormat))) return Number(t.rosterFormat);
+  const preferred = formats.filter(n =>
+    systems[n].includes(t.preferredFormations?.[n]));
+  if (preferred.length === 1) return preferred[0];
+  const configured = formats.filter(n =>
+    Object.keys(t.profiles || {}).some(key => key.startsWith(n + ":")));
+  return configured.length === 1 ? configured[0] : 9;
+}
 export function snapshot(g) {
   g.profiles ??= {};
   g.trials ??= {};
@@ -23,13 +35,26 @@ function freezeGames(t) {
   for (const g of t.games) if (!g.roleSnapshot) snapshot(g);
 }
 export function renderRoster() {
-  const t = state.team, n = formats.get(t) || state.game?.n || t.games[0]?.n || 9;
+  const t = state.team, n = initialRosterFormat(t);
+  // Save an initial preference once for existing teams, independently of games.
+  if (t.rosterFormat !== n) {
+    t.rosterFormat = n;
+    change(false);
+    return;
+  }
   const chip = (v, type) => v ? `<span class="rp-chip ${type}" title="${esc(role(v,systems[n][0]))}">#${v} ${esc(short[v] || role(v,systems[n][0]))}</span>` : "";
   main.innerHTML = `<section class="rp"><div class="rp-heading"><div><h2>Team Roster</h2><small>${t.roster.length} players</small></div><button class="primary" id="rpAdd">+ Add player</button></div>
-  <div class="rp-tools"><select id="roleFormat" aria-label="Game format">${[5,7,9,11].map(v=>`<option value="${v}" ${v===n?"selected":""}>${v}v${v} Soccer</option>`).join("")}</select></div>
+  <div class="rp-tools"><select id="roleFormat" aria-label="Game format">${[5,7,9,11].map(v=>`<option value="${v}" ${v===n?"selected":""}>${v}v${v}</option>`).join("")}</select></div>
   <div class="rp-list">${[...t.roster].sort((a,b)=>a.localeCompare(b,undefined,{sensitivity:"base"})).map(name=>{const p=t.profiles?.[n+":"+name]||{};return `<button class="rp-player" data-player="${esc(name)}" aria-label="Edit ${esc(name)}"><span class="rp-number">${esc(t.jerseyNumbers?.[name] ?? "—")}</span><span class="rp-info"><strong>${esc(name)}</strong><span class="rp-chips">${chip(p.main,"primary-role")}${chip(p.alt,"secondary-role")}${chip(p.alt2,"secondary-role")}${chip(p.dev,"development-role")}${p.gk||p.main===1?'<span class="rp-chip keeper-role">GK eligible</span>':""}${!p.main?'<small>Primary not set</small>':""}</span></span><span aria-hidden="true" class="rp-chevron">›</span></button>`;}).join("") || '<p class="rp-empty">Add your first player to get started.</p>'}</div>
   <div class="rp-legend"><span class="primary-role">● Primary</span><span class="secondary-role">● Secondary</span><span class="development-role">● Development</span></div><p><small>Player defaults apply to new games. Existing games retain their saved lineups and roles.</small></p><div class="row"><button id="rpTeam">Edit team name</button>${state.game?'<button data-action="resumeGame">Back to game</button>':""}</div></section>`;
-  main.querySelector("#roleFormat").onchange=e=>{formats.set(t,+e.target.value);renderRoster();};
+  main.querySelector("#roleFormat").onchange = e => {
+    const value = Number(e.target.value);
+    if (!formats.includes(value) || t.rosterFormat === value) return;
+    const focused = document.activeElement === e.target;
+    t.rosterFormat = value;
+    change(false);
+    if (focused) main.querySelector("#roleFormat")?.focus({preventScroll: true});
+  };
   main.querySelector("#rpAdd").onclick=()=>editPlayer(t,n);
   main.querySelectorAll("[data-player]").forEach(b=>b.onclick=()=>editPlayer(t,n,b.dataset.player));
   main.querySelector("#rpTeam").onclick=()=>popup("Edit team name",`<label>Team name<input name="name" required maxlength="80" value="${esc(t.name)}"></label>`,"Save team name",d=>{if(!d.name.trim())return false;t.name=d.name.trim();change(false);});
@@ -67,3 +92,4 @@ export function saveRoles(t, key, p) {
   t.profiles ??= {};
   t.profiles[key] = p;
 }
+

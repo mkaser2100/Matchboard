@@ -76,10 +76,11 @@ export function roster(fresh = false) {
         if(new Set(vals).size!==vals.length || (p.dev&&[[2,3],[4,5]].some(pair=>pair.includes(p.dev)&&pair.includes(p.main)))) return fail(form,`Choose distinct positions and a different development position for ${names[i]}.`,field);
       }
       if (!profiles.some(p=>p.gk)) return fail(form,'Mark at least one player as goalkeeper eligible.',rows[0].querySelector('input'));
-      const team={name,roster:[...names],kit:{style:'Solid',base:'#224ca8',trim:'#ffffff',view:'Jersey'},games:[],revision:0,lastGameFormat:format,preferredFormations:{[format]:formation},profiles:Object.fromEntries(names.map((player,i)=>[key(player),(({timePreference,...roles})=>roles)(profiles[i])])),timePreferences:Object.fromEntries(names.map((player,i)=>[player,profiles[i].timePreference]))};
+      const team={name,roster:[...names],kit:{style:'Solid',base:'#224ca8',trim:'#ffffff',view:'Jersey'},games:[],revision:0,lastGameFormat:format,rosterFormat:format,preferredFormations:{[format]:formation},profiles:Object.fromEntries(names.map((player,i)=>[key(player),(({timePreference,...roles})=>roles)(profiles[i])])),timePreferences:Object.fromEntries(names.map((player,i)=>[player,profiles[i].timePreference]))};
       state.teams.push(team); state.team=team; state.game=null; state.shiftIndex=0;
       close(); change(false);
     };
   }
   details();
 }
+
