@@ -69,7 +69,7 @@ export function historyGames(
         g !== exclude &&
         (mode === "actual" || !g.unplanned) &&
         !g.playingTime?.excluded &&
-        (mode === "planned" || g.date <= today) &&
+        (mode === "planned" || g.live?.done || g.date <= today) &&
         (format === "all" || Number(g.n) === Number(format)) &&
         (mode !== "actual" || Array.isArray(g.playingTime?.actual)),
     )
@@ -302,6 +302,7 @@ function actualDialog(game) {
       game.playingTime = {
         ...game.playingTime,
         actual,
+        source: "manual",
         recordedAt: new Date().toISOString(),
       };
       change(false);
@@ -450,7 +451,7 @@ export function renderPlayingTime({ openGame, applyTargets, newGame }) {
     '<div class="pt-legend"><span class="pt-cell low">Red · under 62.5%</span><span class="pt-cell medium">Yellow · 62.5% to under 75%</span><span class="pt-cell high">Green · 75%+</span><span class="pt-cell absent">— unavailable / unrecorded</span></div>' +
     '<p class="pt-note">' +
     (f.mode === "actual"
-      ? "Only coach-recorded actual minutes are shown."
+      ? "Games marked “from plan” use planned minutes saved as actual."
       : "Planned minutes include upcoming games with applied plans. Targets use only games before the selected match.") +
     " Colors show the share of available minutes played. Need more time counts players below 62.5% in their last available game. Averages exclude unavailable players.</p>" +
     (games.length
@@ -474,8 +475,8 @@ export function renderPlayingTime({ openGame, applyTargets, newGame }) {
               "<br>" +
               fmt(g.total) +
               " min" +
-              (g.date > nowDate() ? " · upcoming" : "") +
-              (g.playingTime?.actual ? " · recorded" : "") +
+              (g.date > nowDate() && !g.live?.done ? " · upcoming" : "") +
+              (g.playingTime?.actual ? (g.playingTime.source === "planned" ? " · from plan" : " · recorded") : "") +
               "</small></button></th>",
           )
           .reverse() // Display oldest first without changing recency calculations.
@@ -640,7 +641,7 @@ export function renderPlayingTime({ openGame, applyTargets, newGame }) {
       null,
     );
     const dialog = document.querySelector("dialog");
-    dialog.querySelector("#ptRecord").disabled = g.date > nowDate();
+    dialog.querySelector("#ptRecord").disabled = g.date > nowDate() && !g.live?.done;
     dialog.querySelector("#ptRecord").onclick = () => {
       dialog.close();
       actualDialog(g);
@@ -739,3 +740,4 @@ export function setRecommendedTargets(game, rows) {
   game.profiles = profiles;
   game.settings = { ...game.settings, mode: "Custom", rememberRoles: false };
 }
+
